@@ -108,23 +108,33 @@ def _sqlite_connect():
 
 _PG_INIT_DONE = False
 _PG_CONN = None
+_PG_LAST_PING = 0.0
+_APP_STATE_CACHE = None
+_USER_STATES_CACHE = {}
+_REG_USERS_CACHE = None
 
 
 def _pg_raw():
-    global _PG_CONN
+    global _PG_CONN, _PG_LAST_PING
+    now_ts = time.time()
     if _PG_CONN is not None and not _PG_CONN.closed:
+        if now_ts - _PG_LAST_PING < 30.0:
+            return _PG_CONN
         try:
             _PG_CONN.execute('SELECT 1')
+            _PG_LAST_PING = now_ts
             return _PG_CONN
         except Exception:
             try:
                 _PG_CONN.close()
             except Exception:
                 pass
+            _PG_CONN = None
     dsn = DATABASE_URL
     if 'sslmode=' not in dsn:
         dsn += ('&' if '?' in dsn else '?') + 'sslmode=require'
     _PG_CONN = psycopg.connect(dsn, autocommit=False)
+    _PG_LAST_PING = now_ts
     return _PG_CONN
 
 
@@ -309,38 +319,50 @@ def init_db(default_state):
 
 
 def load_state(merge_fn, default_state):
+    global _APP_STATE_CACHE
     with DB_LOCK:
-        init_db(default_state)
-        with _connect() as conn:
-            row = conn.execute('SELECT payload FROM app_state WHERE id = 1').fetchone()
-            if not row:
-                return merge_fn(json.loads(json.dumps(default_state)))
-            try:
-                return merge_fn(json.loads(row[0]))
-            except Exception:
-                return merge_fn(json.loads(json.dumps(default_state)))
+        if _APP_STATE_CACHE is None:
+            with _connect() as conn:
+                row = conn.execute('SELECT payload FROM app_state WHERE id = 1').fetchone()
+                if not row:
+                    dumped = json.dumps(default_state, ensure_ascii=False)
+                    conn.execute('INSERT INTO app_state (id, payload) VALUES (1, ?)', (dumped,))
+                    _APP_STATE_CACHE = dumped
+                else:
+                    _APP_STATE_CACHE = row[0]
+        try:
+            return merge_fn(json.loads(_APP_STATE_CACHE))
+        except Exception:
+            return merge_fn(json.loads(json.dumps(default_state)))
 
 
 def save_state(state):
+    global _APP_STATE_CACHE
+    dumped = json.dumps(state, ensure_ascii=False)
     with DB_LOCK:
         with _connect() as conn:
             conn.execute(
                 'INSERT INTO app_state (id, payload, updated_at) VALUES (1, ?, CURRENT_TIMESTAMP) '
                 'ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = CURRENT_TIMESTAMP',
-                (json.dumps(state, ensure_ascii=False),)
+                (dumped,)
             )
+        _APP_STATE_CACHE = dumped
 
 
 def load_user_state(user_id, merge_fn, default_state):
     with DB_LOCK:
-        with _connect() as conn:
-            row = conn.execute('SELECT payload FROM user_states WHERE user_id = ?', (user_id,)).fetchone()
-            if not row:
-                return merge_fn(json.loads(json.dumps(default_state)))
-            try:
-                return merge_fn(json.loads(row[0]))
-            except Exception:
-                return merge_fn(json.loads(json.dumps(default_state)))
+        cached = _USER_STATES_CACHE.get(user_id)
+        if cached is None:
+            with _connect() as conn:
+                row = conn.execute('SELECT payload FROM user_states WHERE user_id = ?', (user_id,)).fetchone()
+                if not row:
+                    return merge_fn(json.loads(json.dumps(default_state)))
+                cached = row[0]
+                _USER_STATES_CACHE[user_id] = cached
+        try:
+            return merge_fn(json.loads(cached))
+        except Exception:
+            return merge_fn(json.loads(json.dumps(default_state)))
 
 
 def game_round(user_id, game):
@@ -363,13 +385,16 @@ def save_user_state(user_id, state, game=None, music=()):
 
 
 def save_user_states(states, chat=None, game=None, music=()):
+    serialized = [(user_id, json.dumps(state, ensure_ascii=False)) for user_id, state in states.items()]
     with DB_LOCK:
         with _connect() as conn:
             conn.executemany(
                 'INSERT INTO user_states (user_id, payload, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) '
                 'ON CONFLICT(user_id) DO UPDATE SET payload = excluded.payload, updated_at = CURRENT_TIMESTAMP',
-                [(user_id, json.dumps(state, ensure_ascii=False)) for user_id, state in states.items()],
+                serialized,
             )
+        for user_id, payload_str in serialized:
+            _USER_STATES_CACHE[user_id] = payload_str
             for owner, upload_id, mime, data in music:
                 if data is None:
                     conn.execute('DELETE FROM music_uploads WHERE id = ? AND user_id = ?', (upload_id, owner))
@@ -462,10 +487,13 @@ def all_issued_identifiers():
 
 
 def registered_users():
+    global _REG_USERS_CACHE
     with DB_LOCK:
-        with _connect() as conn:
-            return {uid: {'id': uid, 'username': username, 'name': name}
-                    for uid, username, name in conn.execute('SELECT id, username, name FROM users')}
+        if _REG_USERS_CACHE is None:
+            with _connect() as conn:
+                _REG_USERS_CACHE = {uid: {'id': uid, 'username': username, 'name': name}
+                                    for uid, username, name in conn.execute('SELECT id, username, name FROM users')}
+        return dict(_REG_USERS_CACHE)
 
 
 def all_user_states():
@@ -506,6 +534,8 @@ def select_login_phone(user_id, phone):
 
 
 def create_user(username, name, password, initial_state, phone):
+    global _REG_USERS_CACHE
+    _REG_USERS_CACHE = None
     pw_hash = hash_password(password)
     token = uuid.uuid4().hex + uuid.uuid4().hex
     with DB_LOCK:
@@ -623,6 +653,9 @@ def update_user_password(user_id, new_password):
 
 
 def delete_user(user_id):
+    global _REG_USERS_CACHE
+    _REG_USERS_CACHE = None
+    _USER_STATES_CACHE.pop(user_id, None)
     with DB_LOCK:
         with _connect() as conn:
             conn.execute('DELETE FROM sessions WHERE user_id = ?', (user_id,))
