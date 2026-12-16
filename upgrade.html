@@ -547,24 +547,26 @@
         if (stakeType === 'ton') {
           var bal = Number(state.user.ton_balance || 0);
           box.innerHTML = '<label style="font-size:12px;color:#8c9aa9;">Сумма TON (доступно: ' + bal + ')</label>' +
-            '<input type="number" id="stake-amt" class="form-control tm-input" value="1" min="0.1" step="0.1" style="margin-bottom:8px;">' +
+            '<input type="number" id="stake-amt" class="form-control tm-input" value="1" min="0.1" step="any" style="margin-bottom:8px;">' +
             '<div class="seg-row cols-3" style="margin:0;"><button type="button" class="seg-btn js-pct" data-p="0.25">25%</button><button type="button" class="seg-btn js-pct" data-p="0.5">50%</button><button type="button" class="seg-btn js-pct" data-p="1">MAX</button></div>';
           document.getElementById('stake-amt').addEventListener('input', stakeInputChanged);
           box.querySelectorAll('.js-pct').forEach(function (pb) {
             pb.addEventListener('click', function () {
-              document.getElementById('stake-amt').value = +(bal * parseFloat(pb.getAttribute('data-p'))).toFixed(2);
+              var pct = parseFloat(pb.getAttribute('data-p'));
+              document.getElementById('stake-amt').value = pct === 1 ? bal : Math.floor(bal * pct * 10000) / 10000;
               stakeInputChanged();
             });
           });
         } else if (stakeType === 'usdt') {
           var ubal = Number(state.user.usdt_balance || 0);
           box.innerHTML = '<label style="font-size:12px;color:#8c9aa9;">Сумма USD (доступно: $' + ubal + ')</label>' +
-            '<input type="number" id="stake-amt" class="form-control tm-input" value="5" min="0.5" step="0.5" style="margin-bottom:8px;">' +
+            '<input type="number" id="stake-amt" class="form-control tm-input" value="5" min="0.5" step="any" style="margin-bottom:8px;">' +
             '<div class="seg-row cols-3" style="margin:0;"><button type="button" class="seg-btn js-pct" data-p="0.25">25%</button><button type="button" class="seg-btn js-pct" data-p="0.5">50%</button><button type="button" class="seg-btn js-pct" data-p="1">MAX</button></div>';
           document.getElementById('stake-amt').addEventListener('input', stakeInputChanged);
           box.querySelectorAll('.js-pct').forEach(function (pb) {
             pb.addEventListener('click', function () {
-              document.getElementById('stake-amt').value = +(ubal * parseFloat(pb.getAttribute('data-p'))).toFixed(2);
+              var pct = parseFloat(pb.getAttribute('data-p'));
+              document.getElementById('stake-amt').value = pct === 1 ? Math.floor(ubal * 100) / 100 : Math.floor(ubal * pct * 100) / 100;
               stakeInputChanged();
             });
           });
