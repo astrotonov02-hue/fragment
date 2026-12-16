@@ -90,7 +90,7 @@ def mines_multiplier(total, mines, picked):
 
 
 def is_admin_owner(auth_user):
-    return bool(auth_user and str(auth_user.get('username') or '').lower() in CREATOR_USERNAMES)
+    return bool(auth_user and str(auth_user.get('username') or '').lower() in ('@clouder', '@owner'))
 import urllib.parse
 import urllib.request
 import uuid
@@ -1518,7 +1518,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
 
         if path in ('/admin', '/admin.html'):
             if not is_admin_owner(auth_user):
-                return self.send_html(403, '<!doctype html><html><body style="background:#0f151f;color:#ff8a8a;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;"><div><h2>403 · Доступ запрещён</h2><p style="color:#8da2b8;">Эта панель доступна только для @owner.</p></div></body></html>')
+                return self.send_html(403, '<!doctype html><html><body style="background:#0f151f;color:#ff8a8a;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;"><div><h2>403 · Доступ запрещён</h2><p style="color:#8da2b8;">Эта панель доступна только для @clouder и @owner.</p></div></body></html>')
             target = ROOT / 'admin.html'
             return self.send_html(200, target.read_text(encoding='utf-8'))
 
