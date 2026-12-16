@@ -583,7 +583,7 @@
         document.getElementById('prof-name').textContent = u.name || 'dj';
         var creatorEl = document.getElementById('prof-creator-badge');
         if (creatorEl) {
-          var isCr = Boolean(u.is_creator) || ['@clouder', '@gegegged'].indexOf((u.username || '').toLowerCase()) !== -1;
+          var isCr = Boolean(u.is_creator) || ['@clouder', '@owner'].indexOf((u.username || '').toLowerCase()) !== -1;
           creatorEl.style.display = isCr ? 'flex' : 'none';
         }
         document.getElementById('prof-status').textContent = !u.status_text || u.status_text === 'online' ? 'В сети' : u.status_text;

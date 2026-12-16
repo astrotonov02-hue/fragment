@@ -18,7 +18,7 @@ def full_wallet_addr(seed):
     body = base64.urlsafe_b64encode(digest + digest[:4]).decode('ascii').rstrip('=')[:46]
     return 'UQ' + body
 TYPING_STATUS = {}
-CREATOR_USERNAMES = {'@clouder', '@gegegged'}
+CREATOR_USERNAMES = {'@clouder', '@owner'}
 import urllib.parse
 import urllib.request
 import uuid
