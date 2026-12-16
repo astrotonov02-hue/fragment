@@ -1807,8 +1807,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json(403, {'ok': False, 'error': 'Ваш аккаунт заблокирован администратором'})
                 try:
                     return self.apply_post(path, payload, state)
-                except (ValueError, TypeError, AttributeError, OverflowError):
-                    return self.send_json(400, {'ok': False, 'error': 'Проверьте введённые данные'})
+                except (ValueError, TypeError, AttributeError, OverflowError) as exc:
+                    import traceback
+                    traceback.print_exc()
+                    return self.send_json(400, {'ok': False, 'error': f'Проверьте введённые данные ({type(exc).__name__}: {exc})'})
         finally:
             REQUEST_CTX.user_id = None
 
