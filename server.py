@@ -9,6 +9,8 @@ import random
 import re
 import tempfile
 import threading
+import time
+TYPING_STATUS = {}
 import urllib.parse
 import urllib.request
 import uuid
@@ -1223,7 +1225,12 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             for c in merged_chats(state, auth_user['id']):
                 members = [m.lower() for m in c.get('members', [])]
                 if not members or me in members or c['id'] == 'general' or auth_user['id'] in c.get('member_ids', []):
-                    visible_chats.append(c)
+                    now_ts = time.time()
+                    t_map = TYPING_STATUS.get(c['id'], {})
+                    typing_users = [v['username'] for t_uid, v in list(t_map.items()) if t_uid != auth_user['id'] and now_ts - v['ts'] < 4.0]
+                    c_copy = dict(c)
+                    c_copy['typing'] = typing_users
+                    visible_chats.append(c_copy)
             return self.send_json(200, {
                 'ok': True,
                 'me': me,
@@ -1650,7 +1657,18 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 save_state(state)
                 return self.send_json(200, {'ok': True, 'chat_id': cid})
 
+            if action == 'typing':
+                chat_id = payload.get('chat_id')
+                if chat_id:
+                    TYPING_STATUS.setdefault(chat_id, {})[auth_user['id']] = {
+                        'username': state['user']['username'],
+                        'ts': time.time(),
+                    }
+                return self.send_json(200, {'ok': True})
+
             if action == 'send':
+                if payload.get('chat_id'):
+                    TYPING_STATUS.get(payload.get('chat_id'), {}).pop(auth_user['id'], None)
                 chat_id = payload.get('chat_id')
                 text = (payload.get('text') or '').strip()
                 img = payload.get('image')
@@ -1716,7 +1734,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 if not others:
                     return self.send_json(400, {'ok': False, 'error': 'Получатель не найден'})
                 rec_id = others[0]
-                rec_state = db.load_user_state(rec_id)
+                rec_state = db.load_user_state(rec_id, merge_defaults, DEFAULT_STATE)
                 if not rec_state:
                     return self.send_json(404, {'ok': False, 'error': 'Профиль получателя не найден'})
                 try:
@@ -1759,8 +1777,6 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                         'comment': comment,
                         'to_username': rec_state['user']['username'],
                     }
-                save_state(state)
-                db.save_user_state(rec_id, rec_state)
                 msg = {
                     'id': 'm_' + uuid.uuid4().hex,
                     'from_user_id': auth_user['id'],
@@ -1772,7 +1788,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'time': hhmm,
                 }
                 shared.setdefault('messages', []).append(msg)
-                db.save_shared_chat(shared)
+                save_accounts({auth_user['id']: state, rec_id: rec_state}, chat=shared)
                 return self.send_json(200, {'ok': True, 'message': msg, 'owned_gifts': state.get('owned_gifts', [])})
 
             if action == 'clear_chat':
@@ -1919,7 +1935,6 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(200, {'ok': True, 'pinned': gifts[idx]['pinned'], 'state': state_response(state, auth_user)})
 
         if path in ('/api/farm/state', '/api/farm/tap', '/api/farm/upgrade', '/api/farm/daily'):
-            import time
             now_ts = time.time()
             farm = state['user'].setdefault('farm', {
                 'energy': 100, 'max_energy': 100, 'tap_lvl': 1, 'energy_lvl': 1,

@@ -735,6 +735,7 @@
             </span>
           </button>
           <div class="tg-top-actions">
+            <a id="top-prof-link" href="/my/assets" class="tg-pill-btn" style="text-decoration:none;" hidden>Профиль</a>
             <button type="button" id="btn-send-ton" class="tg-pill-btn" hidden>Перевести TON</button>
             <button type="button" id="btn-inchat-search" class="tg-icon-btn" title="Поиск по сообщениям" aria-label="Поиск по сообщениям">
               <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
@@ -1111,9 +1112,11 @@
           var title = chatDisplayTitle(c);
           var avaTxt = c.avatar || title.replace(/^@/, '').slice(0, 2).toUpperCase();
           var isLastOut = last && (last.from || '').toLowerCase() === myUser.toLowerCase();
-          var prevHtml = last
-            ? '<b>' + esc(isLastOut ? 'Вы' : (last.from_name || last.from)) + ':</b> ' + renderAppleEmojis(last.text)
-            : 'Нет сообщений';
+          var isTypingRow = c.typing && c.typing.length > 0;
+          var unreadCnt = (typeof unreadByChat !== 'undefined' && unreadByChat[c.id]) || 0;
+          var prevHtml = isTypingRow
+            ? '<span style="color:#54b2ff;font-weight:500;">печатает…</span>'
+            : (last ? '<b>' + esc(isLastOut ? 'Вы' : (last.from_name || last.from)) + ':</b> ' + renderAppleEmojis(last.text) : 'Нет сообщений');
           var active = c.id === activeChatId;
           return '<button type="button" class="tg-chat-row' + (active ? ' active' : '') + '" data-id="' + esc(c.id) +
             '" aria-current="' + active + '">' +
@@ -1127,7 +1130,7 @@
                   (c.type === 'bot' ? '<span class="tg-bot-badge">бот</span>' : '') + '</span>' +
                 '<span class="tg-chat-time">' + (isLastOut ? '<span class="tg-checks" aria-label="Отправлено">✓</span>' : '') + esc(last ? last.time : '') + '</span>' +
               '</span>' +
-              '<span class="tg-chat-prev">' + prevHtml + '</span>' +
+              '<span style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span class="tg-chat-prev" style="flex:1;">' + prevHtml + '</span>' + (unreadCnt ? '<span style="background:#2b82d9;color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;flex-shrink:0;">' + unreadCnt + '</span>' : '') + '</span>' +
             '</span>' +
           '</button>';
         }).join('') || '<div class="tg-chat-list-empty">' + (searchQ ? 'Чаты не найдены' : 'В этой папке пока нет чатов') + '</div>';
@@ -1142,7 +1145,20 @@
         paneAva.style.background = avaGradient(curTitle);
         paneAva.innerHTML = peerAvatarHtml(curPeer, curAvaTxt, curTitle);
         document.getElementById('pane-title').innerHTML = esc(curPeer && curPeer.name ? curPeer.name : curTitle) + premBadgeHtml(curPeer);
-        document.getElementById('pane-sub').textContent = cur.type === 'bot' ? 'Бот' : (cur.type === 'group' ? ((cur.members || []).length + ' участников') : ((curPeer && curPeer.status_text && curPeer.status_text !== 'online') ? curPeer.status_text : 'Личный чат'));
+        var isCurTyping = cur.typing && cur.typing.length > 0;
+        var subEl = document.getElementById('pane-sub');
+        if (isCurTyping) {
+          subEl.textContent = cur.type === 'group' ? (cur.typing[0] + ' печатает…') : 'печатает…';
+          subEl.style.color = '#54b2ff';
+        } else {
+          subEl.style.color = '';
+          subEl.textContent = cur.type === 'bot' ? 'Бот' : (cur.type === 'group' ? ((cur.members || []).length + ' участников') : ((curPeer && curPeer.status_text && curPeer.status_text !== 'online') ? curPeer.status_text : 'Личный чат'));
+        }
+        var profLnk = document.getElementById('top-prof-link');
+        if (profLnk) {
+          profLnk.hidden = cur.type !== 'dm';
+          if (cur.type === 'dm') profLnk.href = '/u/' + encodeURIComponent(curTitle.replace(/^@/, ''));
+        }
         document.getElementById('btn-send-ton').hidden = cur.type !== 'dm';
         document.getElementById('btn-send-gift').hidden = cur.type !== 'dm';
 
@@ -1273,12 +1289,66 @@
         if (document.getElementById('tg-drawer').classList.contains('open')) renderDrawer(cur);
       }
 
+      var seenMsgIds = null;
+      var unreadByChat = {};
+      function playMsgDing() {
+        try {
+          var ac = new (window.AudioContext || window.webkitAudioContext)();
+          var o = ac.createOscillator(), g = ac.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(680, ac.currentTime);
+          o.frequency.exponentialRampToValueAtTime(920, ac.currentTime + 0.08);
+          g.gain.setValueAtTime(0.06, ac.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.18);
+          o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.19);
+        } catch (e) {}
+      }
+      function markAllSeen(chats) {
+        try {
+          var obj = JSON.parse(localStorage.getItem('tg_seen_msgs') || '{}');
+          (chats || []).forEach(function (c) {
+            var ms = c.messages || [];
+            if (ms.length) obj[c.id] = ms[ms.length - 1].id;
+          });
+          localStorage.setItem('tg_seen_msgs', JSON.stringify(obj));
+        } catch (e) {}
+      }
+
       function poll() {
         var user = myUser;
         fetch('/api/messenger?me=' + encodeURIComponent(myUser))
           .then(function (r) { return r.json(); })
           .then(function (res) {
-            if (user !== myUser || !res.ok || JSON.stringify(res) === JSON.stringify(dataCache)) return;
+            if (user !== myUser || !res.ok) return;
+            if (seenMsgIds === null) {
+              seenMsgIds = {};
+              (res.chats || []).forEach(function (c) {
+                (c.messages || []).forEach(function (m) { seenMsgIds[m.id] = true; });
+              });
+              markAllSeen(res.chats);
+            } else {
+              var newIncoming = [];
+              (res.chats || []).forEach(function (c) {
+                (c.messages || []).forEach(function (m) {
+                  if (!seenMsgIds[m.id]) {
+                    seenMsgIds[m.id] = true;
+                    if ((m.from || '').toLowerCase() !== myUser.toLowerCase()) {
+                      newIncoming.push({ chat: c, msg: m });
+                      if (c.id !== activeChatId) unreadByChat[c.id] = (unreadByChat[c.id] || 0) + 1;
+                    }
+                  }
+                });
+              });
+              if (newIncoming.length) {
+                playMsgDing();
+                var lastInc = newIncoming[newIncoming.length - 1];
+                if (lastInc.chat.id !== activeChatId || document.hidden) {
+                  notify((lastInc.msg.from_name || lastInc.msg.from) + ': ' + (lastInc.msg.text || '').slice(0, 50));
+                }
+                markAllSeen(res.chats);
+              }
+            }
+            if (activeChatId && unreadByChat[activeChatId]) unreadByChat[activeChatId] = 0;
+            if (JSON.stringify(res) === JSON.stringify(dataCache)) return;
             dataCache = res;
             render();
           }).catch(function () {
@@ -1307,6 +1377,18 @@
       }
 
       document.getElementById('btn-send-msg').addEventListener('click', submitComposer);
+      var lastTypingSent = 0;
+      document.getElementById('msg-input').addEventListener('input', function () {
+        var nowMs = Date.now();
+        if (nowMs - lastTypingSent < 2000 || !activeChatId) return;
+        if (!getInputPlainText().trim()) return;
+        lastTypingSent = nowMs;
+        fetch('/api/messenger', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'typing', me: myUser, chat_id: activeChatId })
+        }).catch(function () {});
+      });
+
       document.getElementById('msg-input').addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();

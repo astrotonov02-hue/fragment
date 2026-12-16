@@ -127,7 +127,7 @@
     container.innerHTML = [
       '<div class="local-header-bar">',
       '  <a href="/wallet" class="local-nav-link' + act('/wallet') + '">Tonkeeper</a>',
-      '  <a href="/messages" class="local-nav-link' + act('/messages') + '">Chats</a>',
+      '  <a href="/messages" id="local-chats-link" class="local-nav-link' + act('/messages') + '">Chats</a>',
       (authStatus === false ? '  <button type="button" class="local-menu-btn" id="local-open-auth" style="background:var(--local-accent,#248bda) !important;color:var(--local-accent-ink,#fff) !important;">Войти / Рег.</button>' : ''),
       '  <div class="local-menu-wrap">',
       '    <button type="button" class="local-menu-btn" id="local-acc-btn">' + esc(uname) + ' <span style="opacity:.6;font-size:10px;">▾</span></button>',
@@ -166,6 +166,49 @@
     });
   }
   window.LocalFragmentRefreshHeader = renderHeaderBar;
+
+  if (location.pathname.indexOf('/messages') !== 0) {
+    setInterval(function () {
+      if (authStatus !== true) return;
+      fetch('/api/messenger').then(function (r) { return r.json(); }).then(function (res) {
+        if (!res || !res.ok || !res.chats) return;
+        var seen = {};
+        try { seen = JSON.parse(localStorage.getItem('tg_seen_msgs') || '{}'); } catch (e) {}
+        var meLow = (res.me || '').toLowerCase();
+        var unread = 0;
+        var newest = null;
+        res.chats.forEach(function (c) {
+          var ms = c.messages || [];
+          if (!ms.length) return;
+          var lastSeenId = seen[c.id];
+          var idx = lastSeenId ? ms.findIndex(function (m) { return m.id === lastSeenId; }) : (ms.length - 1);
+          if (idx === -1) idx = -1;
+          for (var i = idx + 1; i < ms.length; i++) {
+            if ((ms[i].from || '').toLowerCase() !== meLow) {
+              unread++;
+              newest = ms[i];
+            }
+          }
+          if (!lastSeenId && ms.length) {
+            seen[c.id] = ms[ms.length - 1].id;
+          }
+        });
+        try { localStorage.setItem('tg_seen_msgs', JSON.stringify(seen)); } catch (e) {}
+        var lnk = document.getElementById('local-chats-link');
+        if (lnk) {
+          lnk.innerHTML = unread > 0
+            ? 'Chats <span style="background:#ff4d6d;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:4px;">' + unread + '</span>'
+            : 'Chats';
+        }
+        if (newest && window._lastNotifiedMsgId !== newest.id) {
+          window._lastNotifiedMsgId = newest.id;
+          if (typeof window.LocalFragmentToast === 'function') {
+            window.LocalFragmentToast('💬 ' + (newest.from_name || newest.from) + ': ' + (newest.text || '').slice(0, 45));
+          }
+        }
+      }).catch(function () {});
+    }, 5000);
+  }
 
   function injectUserListings(state) {
     var path = location.pathname;
