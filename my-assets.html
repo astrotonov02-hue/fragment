@@ -612,24 +612,30 @@
 
       var musicFileInp = document.getElementById('music-file-input');
       var uploadedAudioData = null;
+      var uploadedFileName = '';
       musicFileInp.addEventListener('change', function () {
         var f = musicFileInp.files && musicFileInp.files[0];
         musicFileInp.value = '';
         if (!f) return;
-        if (f.size > 4.2 * 1024 * 1024) { showToast('Файл больше 4 МБ'); return; }
+        if (f.size > 8.5 * 1024 * 1024) { showToast('Файл больше 8 МБ'); return; }
+        var stEl = document.getElementById('music-file-status');
+        if (stEl) stEl.textContent = 'Читаю файл...';
         var rd = new FileReader();
         rd.onload = function () {
           uploadedAudioData = rd.result;
-          var tInp = document.querySelector('.lf-md input[data-fid="title"]');
-          var uInp = document.querySelector('.lf-md input[data-fid="url"]');
-          if (tInp && !tInp.value.trim()) tInp.value = f.name.replace(/\.[^.]+$/, '');
+          uploadedFileName = f.name.replace(/\.[^.]+$/, '');
+          var tInp = document.querySelector('input[data-fid="title"]');
+          var uInp = document.querySelector('input[data-fid="url"]');
+          if (tInp && !tInp.value.trim()) tInp.value = uploadedFileName;
           if (uInp) uInp.value = 'Файл выбран: ' + f.name;
+          if (stEl) stEl.textContent = '✓ Готово: ' + f.name + ' (' + (f.size / 1048576).toFixed(2) + ' МБ)';
         };
         rd.readAsDataURL(f);
       });
 
       document.getElementById('music-add-btn').addEventListener('click', function () {
         uploadedAudioData = null;
+        uploadedFileName = '';
         window.LocalFragmentForm({
           title: 'Добавить свой трек',
           subtitle: 'Загрузите MP3 с устройства или вставьте ссылку на аудио',
@@ -637,28 +643,29 @@
           fields: [
             { id: 'title', label: 'Название трека', placeholder: 'Моя песня' },
             { id: 'artist', label: 'Исполнитель', value: (appState && appState.user && appState.user.name) || '' },
-            { id: 'url', label: 'Ссылка на MP3 (или нажмите Выбрать файл ниже)', placeholder: 'https://.../song.mp3' }
+            { id: 'url', label: 'Ссылка на MP3 (или выберите файл выше)', placeholder: 'https://.../song.mp3' }
           ]
         }).then(function (vals) {
-          if (!vals || !vals.title.trim()) return;
+          if (!vals) return;
+          var finalTitle = (vals.title || uploadedFileName || '').trim();
           var finalUrl = uploadedAudioData || (vals.url || '').trim();
           if (!finalUrl || finalUrl.indexOf('Файл выбран:') === 0) { showToast('Выберите аудиофайл или вставьте ссылку'); return; }
+          if (!finalTitle) finalTitle = 'Мой трек';
           fetch('/api/music', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'add', title: vals.title.trim(), artist: (vals.artist || 'Artist').trim(), url: finalUrl })
+            body: JSON.stringify({ action: 'add', title: finalTitle, artist: (vals.artist || 'Artist').trim(), url: finalUrl })
           }).then(function (r) { return r.json(); }).then(function (res) {
             if (res.ok) { appState = res.state; render(); showToast('Трек добавлен!'); }
-            else showToast(res.error || 'Ошибка');
-          });
+            else showToast(res.error || 'Ошибка загрузки');
+          }).catch(function () { showToast('Ошибка сохранения трека'); });
         });
         var sub = document.querySelector('.lf-md-sub');
         if (sub) {
-          var pickBtn = document.createElement('button');
-          pickBtn.type = 'button';
-          pickBtn.textContent = 'Выбрать аудиофайл (MP3/WAV/OGG)';
-          pickBtn.style.cssText = 'margin:8px 0 4px;width:100%;padding:9px;border-radius:10px;border:1px solid rgba(84,178,255,0.45);background:rgba(84,178,255,0.16);color:#8ad0ff;font-weight:700;cursor:pointer;';
-          pickBtn.onclick = function () { musicFileInp.click(); };
-          sub.insertAdjacentElement('afterend', pickBtn);
+          var wrap = document.createElement('div');
+          wrap.innerHTML = '<button type="button" id="music-pick-file-btn" style="margin:8px 0 4px;width:100%;padding:9px;border-radius:10px;border:1px solid rgba(84,178,255,0.45);background:rgba(84,178,255,0.16);color:#8ad0ff;font-weight:700;cursor:pointer;">Выбрать аудиофайл (MP3/WAV/OGG)</button>' +
+            '<div id="music-file-status" style="font-size:12px;color:#4ce59b;min-height:16px;margin-bottom:4px;"></div>';
+          sub.insertAdjacentElement('afterend', wrap);
+          wrap.querySelector('#music-pick-file-btn').onclick = function () { musicFileInp.click(); };
         }
       });
 

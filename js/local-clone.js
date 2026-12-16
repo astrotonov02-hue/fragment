@@ -127,7 +127,7 @@
     container.innerHTML = [
       '<div class="local-header-bar">',
       '  <a href="/wallet" class="local-nav-link' + act('/wallet') + '">Tonkeeper</a>',
-      '  <a href="/messages" id="local-chats-link" class="local-nav-link' + act('/messages') + '">Chats</a>',
+      (document.querySelector('.tm-header-tabs') ? '' : '  <a href="/messages" id="local-chats-link" class="local-nav-link' + act('/messages') + '">Чаты</a>'),
       (authStatus === false ? '  <button type="button" class="local-menu-btn" id="local-open-auth" style="background:var(--local-accent,#248bda) !important;color:var(--local-accent-ink,#fff) !important;">Войти / Рег.</button>' : ''),
       '  <div class="local-menu-wrap">',
       '    <button type="button" class="local-menu-btn" id="local-acc-btn">' + esc(uname) + ' <span style="opacity:.6;font-size:10px;">▾</span></button>',
@@ -142,13 +142,30 @@
       '      <a href="/market">P2P Market</a>',
       '      <a href="/cases">Cases</a>',
       '      <a href="/settings">Themes &amp; Settings</a>',
-      (authStatus === true && uname.toLowerCase() === '@owner' ? '      <a href="/admin" style="color:#ffce75 !important;">Админ-панель</a>' : ''),
+      (authStatus === true && ['@clouder', '@owner'].indexOf(uname.toLowerCase()) !== -1 ? '      <a href="/admin" style="color:#ffce75 !important;">Админ-панель</a>' : ''),
       (authStatus === true ? '      <a href="#" id="local-logout-btn" style="color:#ff6b6b !important;">Выйти</a>' : ''),
       (authStatus === false ? '      <a href="#" id="local-login-drop-btn" style="color:#6ab2f2 !important;">Войти / Регистрация</a>' : ''),
       '    </div>',
       '  </div>',
       '</div>'
     ].join('');
+    var mainTabs = document.querySelector('.tm-header-tabs');
+    var adsTab = mainTabs?.querySelector('a[href="/ads"]');
+    if (mainTabs && !adsTab) {
+      adsTab = document.createElement('a');
+      adsTab.href = '/ads';
+      adsTab.className = 'tm-header-tab';
+      adsTab.textContent = 'Ads';
+      mainTabs.append(adsTab);
+    }
+    if (adsTab && !document.getElementById('local-chats-link')) {
+      var chatTab = document.createElement('a');
+      chatTab.id = 'local-chats-link';
+      chatTab.href = '/messages';
+      chatTab.className = 'tm-header-tab' + (curP.startsWith('/messages') ? ' tab-active' : '');
+      chatTab.textContent = 'Чаты';
+      adsTab.after(chatTab);
+    }
 
     var mBtn = document.getElementById('local-acc-btn');
     var mDrop = document.getElementById('local-acc-drop');
@@ -201,8 +218,8 @@
         var lnk = document.getElementById('local-chats-link');
         if (lnk) {
           lnk.innerHTML = unread > 0
-            ? 'Chats <span style="background:#ff4d6d;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:4px;">' + unread + '</span>'
-            : 'Chats';
+            ? 'Чаты <span style="background:#ff4d6d;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:4px;">' + unread + '</span>'
+            : 'Чаты';
         }
         if (newest && window._lastNotifiedMsgId !== newest.id) {
           window._lastNotifiedMsgId = newest.id;
@@ -997,6 +1014,13 @@
       bg.className = 'lf-mb';
       var fields = opts.fields || [];
       var fieldsHtml = fields.map(function (f, i) {
+        if (f.options) {
+          return '<label class="lf-md-lbl">' + esc(f.label) + '<select class="lf-md-inp" data-fid="' + esc(f.id) + '">' +
+            f.options.map(function (option) {
+              return '<option value="' + esc(option.value) + '"' + (option.value === f.value ? ' selected' : '') + '>' +
+                esc(option.label) + '</option>';
+            }).join('') + '</select></label>';
+        }
         return (f.label ? '<label class="lf-md-lbl">' + esc(f.label) + '</label>' : '') +
           '<div class="lf-md-inp-wrap">' +
             '<input class="lf-md-inp" data-fid="' + esc(f.id || ('f' + i)) + '" type="' + esc(f.type || 'text') + '" ' +
@@ -1018,7 +1042,7 @@
       document.body.appendChild(bg);
 
       var firstInp = bg.querySelector('.lf-md-inp');
-      if (firstInp) { firstInp.focus(); firstInp.select(); }
+      if (firstInp) { firstInp.focus(); firstInp.select?.(); }
 
       function done(val) {
         document.removeEventListener('keydown', onKey);
@@ -1035,7 +1059,7 @@
       }
       function onKey(e) {
         if (e.key === 'Escape') done(fields.length ? null : false);
-        if (e.key === 'Enter') { e.preventDefault(); submit(); }
+        if (e.key === 'Enter' && e.target.tagName !== 'SELECT') { e.preventDefault(); submit(); }
       }
       document.addEventListener('keydown', onKey);
       bg.addEventListener('click', function (e) { if (e.target === bg) done(fields.length ? null : false); });

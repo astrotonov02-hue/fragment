@@ -42,7 +42,7 @@
 <body>
   <div class="adm-wrap">
     <div id="gate-box" class="adm-card adm-gate">
-      <h2 style="margin:0 0 8px;font-weight:700;">Админ-панель @owner</h2>
+      <h2 style="margin:0 0 8px;font-weight:700;">Админ-панель</h2>
       <p style="color:#8da2b8;font-size:13px;margin:0 0 16px;">Введите персональный код доступа</p>
       <input type="password" id="adm-code" class="adm-inp" placeholder="Код доступа" autocomplete="off">
       <div id="gate-err" style="color:#ff7b7b;font-size:12.5px;margin-top:8px;min-height:18px;"></div>
@@ -53,7 +53,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
         <div>
           <h1 style="margin:0;font-size:24px;font-weight:800;">Панель управления Fragment</h1>
-          <div style="color:#8da2b8;font-size:13px;">Доступ только для @owner</div>
+          <div style="color:#8da2b8;font-size:13px;">Доступ для @clouder и @owner</div>
         </div>
         <div style="display:flex;gap:8px;">
           <a href="/" class="adm-btn sec" style="text-decoration:none;">На сайт</a>
@@ -92,6 +92,8 @@
     (function () {
       var admToken = sessionStorage.getItem('frag_owner_adm_token') || '';
       var usersCache = [];
+      var currencies = [];
+      var collections = [];
 
       function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -117,6 +119,8 @@
             document.getElementById('gate-box').style.display = 'none';
             document.getElementById('panel-box').style.display = 'block';
             usersCache = res.users || [];
+            currencies = res.currencies || ['TON', 'USDT'];
+            collections = res.collections || [];
             document.getElementById('adm-stats').innerHTML =
               '<div class="adm-stat"><div class="adm-stat-lbl">Пользователей</div><div class="adm-stat-val">' + usersCache.length + '</div></div>' +
               '<div class="adm-stat"><div class="adm-stat-lbl">Лотов на маркете</div><div class="adm-stat-val">' + (res.listings_count || 0) + '</div></div>' +
@@ -145,7 +149,7 @@
               '<button type="button" class="adm-btn js-grant" data-id="' + u.id + '" data-u="' + esc(u.username) + '">Выдать</button>' +
               '<button type="button" class="adm-btn sec js-pw" data-id="' + u.id + '" data-u="' + esc(u.username) + '">Пароль</button>' +
               '<button type="button" class="adm-btn sec js-cr" data-id="' + u.id + '">Создатель</button>' +
-              '<button type="button" class="adm-btn sec js-ban" data-id="' + u.id + '" style="color:#ff9a9a;">' + (u.banned ? 'Разбан' : 'Бан') + '</button>' +
+              '<button type="button" class="adm-btn sec js-ban" data-id="' + u.id + '" data-banned="' + Boolean(u.banned) + '" style="color:#ff9a9a;">' + (u.banned ? 'Разбан' : 'Бан') + '</button>' +
               '<button type="button" class="adm-btn sec js-rst" data-id="' + u.id + '" data-u="' + esc(u.username) + '" style="color:#ffce75;">Обнулить</button>' +
               (u.username.toLowerCase() !== '@owner' ? '<button type="button" class="adm-btn sec js-del-usr" data-id="' + u.id + '" data-u="' + esc(u.username) + '" style="background:rgba(235,87,87,0.2);color:#ff8a8a;">Удалить</button>' : '') +
             '</div></td>' +
@@ -188,10 +192,15 @@
             title: 'Выдать ' + uname,
             okText: 'Начислить',
             fields: [
-              { id: 'ton', label: 'TON (+)', value: '0' },
-              { id: 'usdt', label: 'USDT (+)', value: '0' },
+              { id: 'coin', label: 'Валюта', value: 'TON', options: currencies.map(function (coin) {
+                var user = usersCache.find(function (record) { return record.id === uid; });
+                return { value: coin, label: coin + ' · ' + Number(user?.coins?.[coin] || 0).toLocaleString('ru-RU', { maximumFractionDigits: 8 }) };
+              }) },
+              { id: 'amount', label: 'Сумма в выбранной валюте', value: '0' },
               { id: 'stars', label: 'Stars (+)', value: '0' },
-              { id: 'premium', label: 'Premium мес. (+)', value: '0' }
+              { id: 'premium', label: 'Premium мес. (+)', value: '0' },
+              { id: 'gift', label: 'Коллекционный подарок', value: '', options: [{ value: '', label: 'Без подарка' }]
+                .concat(collections.map(function (gift) { return { value: gift.slug, label: gift.title }; })) }
             ]
           }).then(function (vals) {
             if (!vals) return;
@@ -199,8 +208,8 @@
               method: 'POST', headers: headers(),
               body: JSON.stringify({
                 user_id: uid,
-                ton: parseFloat(vals.ton || 0) || 0,
-                usdt: parseFloat(vals.usdt || 0) || 0,
+                coins: { [vals.coin]: vals.amount.trim() || '0' },
+                gift: vals.gift,
                 stars: parseInt(vals.stars || 0, 10) || 0,
                 premium_months: parseInt(vals.premium || 0, 10) || 0
               })
@@ -242,13 +251,15 @@
         }
         var bb = e.target.closest('.js-ban');
         if (bb) {
+          bb.disabled = true;
           fetch('/api/admin/ban', {
             method: 'POST', headers: headers(),
-            body: JSON.stringify({ user_id: parseInt(bb.getAttribute('data-id'), 10) })
+            body: JSON.stringify({ user_id: parseInt(bb.getAttribute('data-id'), 10), banned: bb.dataset.banned !== 'true' })
           }).then(function (r) { return r.json(); }).then(function (res) {
             if (res && res.ok) { window.LocalFragmentToast && window.LocalFragmentToast(res.banned ? 'Забанен' : 'Разбанен'); loadOverview(); }
             else window.LocalFragmentToast && window.LocalFragmentToast((res && res.error) || 'Ошибка');
-          });
+          }).catch(function () { window.LocalFragmentToast?.('Не удалось изменить блокировку'); })
+            .finally(function () { bb.disabled = false; });
           return;
         }
         var rb = e.target.closest('.js-rst');

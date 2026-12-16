@@ -40,6 +40,7 @@ def ensure_community_chat():
             'id': COMMUNITY_CHAT_ID,
             'type': 'group',
             'title': 'Fragment Community',
+            'username': '@chat',
             'verified': True,
             'admins': ['@clouder', '@owner'],
             'muted': [],
@@ -56,6 +57,11 @@ def ensure_community_chat():
             }],
         }
         db.save_shared_chat(chat)
+    elif not chat.get('verified') or chat.get('username') != '@chat':
+        chat['verified'] = True
+        chat['username'] = '@chat'
+        chat['admins'] = ['@clouder', '@owner']
+        db.save_shared_chat(chat)
     return chat
 
 
@@ -67,12 +73,13 @@ def mines_multiplier(total, mines, picked):
 
 
 def is_admin_owner(auth_user):
-    return bool(auth_user and str(auth_user.get('username') or '').lower() == ADMIN_OWNER_USERNAME)
+    return bool(auth_user and str(auth_user.get('username') or '').lower() in CREATOR_USERNAMES)
 import urllib.parse
 import urllib.request
 import uuid
 import db
 from datetime import datetime
+from decimal import Decimal, ROUND_DOWN
 from functools import lru_cache
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -474,7 +481,7 @@ def chat_view(chat, uid, users):
                 'is_muted': uname.lower() in muted_set,
             })
         gid_num = -1002245194617 if chat.get('id') == COMMUNITY_CHAT_ID else -1001000000000 - (abs(hash(chat.get('id', ''))) % 900000000)
-        g_link = 't.me/fragment_community' if chat.get('id') == COMMUNITY_CHAT_ID else f't.me/{chat.get("id", "group")}'
+        g_link = 't.me/chat' if chat.get('id') == COMMUNITY_CHAT_ID else f't.me/{chat.get("id", "group")}'
         return {
             **chat,
             'members': peers,
@@ -1285,7 +1292,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
 
     def read_json_body(self):
         length = int(self.headers.get('Content-Length', '0') or 0)
-        if not 0 < length <= 6 * 1024 * 1024 or self.headers.get_content_type() != 'application/json':
+        if not 0 < length <= 12 * 1024 * 1024 or self.headers.get_content_type() != 'application/json':
             raise ValueError('Invalid request body')
         return json.loads(self.rfile.read(length).decode('utf-8'))
 
@@ -1849,6 +1856,9 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
 
             if action == 'open_dm':
                 target = (payload.get('target') or '').strip()
+                if target.lower().lstrip('@') in ('chat', 'fragment_community'):
+                    ensure_community_chat()
+                    return self.send_json(200, {'ok': True, 'chat_id': COMMUNITY_CHAT_ID})
                 if not target:
                     return self.send_json(400, {'ok': False, 'error': 'Укажите @username'})
                 if not target.startswith('@'):
@@ -3379,8 +3389,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             u_rec = db.registered_users().get(t_uid)
             if not u_rec:
                 return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
-            if u_rec['username'].lower() == ADMIN_OWNER_USERNAME:
-                return self.send_json(400, {'ok': False, 'error': 'Нельзя забанить @owner'})
+            if u_rec['username'].lower() in CREATOR_USERNAMES:
+                return self.send_json(400, {'ok': False, 'error': 'Нельзя забанить администратора'})
             tst = db.load_user_state(t_uid, merge_defaults, DEFAULT_STATE)
             desired = payload.get('banned')
             tst['user']['banned'] = desired if isinstance(desired, bool) else not bool(tst['user'].get('banned'))
@@ -3420,8 +3430,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             u_rec = db.registered_users().get(t_uid)
             if not u_rec:
                 return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
-            if u_rec['username'].lower() == ADMIN_OWNER_USERNAME:
-                return self.send_json(400, {'ok': False, 'error': 'Нельзя удалить @owner'})
+            if u_rec['username'].lower() in CREATOR_USERNAMES:
+                return self.send_json(400, {'ok': False, 'error': 'Нельзя удалить администратора'})
             db.delete_user(t_uid)
             return self.send_json(200, {'ok': True})
 
@@ -3465,7 +3475,9 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 if amt <= 0 or (coin == 'Stars' and amt < 10) or state['user'].get(key, 0) < amt:
                     return self.send_json(400, {'ok': False, 'error': 'Проверьте сумму и баланс'})
                 state['user'][key] = round(state['user'].get(key, 0) - amt, digits)
-                rewards = [{'amount': math.floor(amt * mult * 10**digits) / 10**digits} for mult in multipliers]
+                precision = Decimal(1).scaleb(-digits)
+                rewards = [{'amount': float((Decimal(str(amt)) * Decimal(str(mult))).quantize(precision, rounding=ROUND_DOWN))}
+                           for mult in multipliers]
                 for reward in rewards:
                     reward['label'] = f'{reward["amount"]:g} {coin}'
                 game.update({'coin': coin, 'balance_key': key, 'digits': digits, 'stake_label': f'{amt:g} {coin}'})
