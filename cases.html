@@ -146,6 +146,25 @@
       display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
       background: rgba(255,178,34,0.18); color: #ffb222;
     }
+    .case-qty-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+    .case-qty-btn {
+      background: #1f2936; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
+      color: #c8d6e5; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .case-qty-btn.active { background: #248bda; border-color: #54b2ff; color: #fff; }
+    .case-skip-row { display: inline-flex; align-items: center; gap: 8px; margin-left: 12px; font-size: 13px; color: #b7c7d8; cursor: pointer; user-select: none; }
+    .case-multi-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 10px; max-height: 360px; overflow-y: auto; margin-top: 14px; padding: 2px;
+    }
+    .case-multi-card {
+      background: #1a2330; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+      padding: 10px 8px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    }
+    .case-multi-art {
+      width: 58px; height: 58px; border-radius: 10px; display: grid; place-items: center; padding: 4px;
+    }
+    .case-multi-art img { width: 46px; height: 46px; object-fit: contain; }
   </style>
 </head>
 <body class="emoji_image no-transition">
@@ -209,7 +228,21 @@
             <div class="case-hero-info">
               <h2 id="case-details-title"></h2>
               <p class="case-details-desc" id="case-details-desc"></p>
-              <button type="button" class="btn btn-primary case-details-confirm" id="case-details-confirm">Открыть кейс</button>
+              <div class="case-qty-bar" id="case-qty-bar">
+                <button type="button" class="case-qty-btn active" data-qty="1">1×</button>
+                <button type="button" class="case-qty-btn" data-qty="2">2×</button>
+                <button type="button" class="case-qty-btn" data-qty="5">5×</button>
+                <button type="button" class="case-qty-btn" data-qty="10">10×</button>
+                <button type="button" class="case-qty-btn" data-qty="15">15×</button>
+                <button type="button" class="case-qty-btn" data-qty="220">220×</button>
+              </div>
+              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+                <button type="button" class="btn btn-primary case-details-confirm" id="case-details-confirm">Открыть кейс</button>
+                <button type="button" class="btn btn-default" id="btn-skip-spin" style="display:none;">Пропустить ⏭</button>
+                <label class="case-skip-row">
+                  <input type="checkbox" id="case-skip-anim"> Скип анимации
+                </label>
+              </div>
               <p class="case-details-error" id="case-details-error" role="alert" hidden></p>
             </div>
           </div>
@@ -229,6 +262,7 @@
               </div>
               <a href="/my/assets" class="btn btn-primary" id="drop-link">В профиль</a>
             </div>
+            <div class="case-multi-grid" id="case-multi-grid" style="display:none;"></div>
           </div>
           <section class="case-contents" aria-labelledby="case-contents-title">
             <h3 id="case-contents-title">Содержимое кейса</h3>
@@ -443,6 +477,35 @@
         });
       }
 
+      var selectedQty = 1;
+      var skipRequested = false;
+      var qtyBar = document.getElementById('case-qty-bar');
+      var skipCheck = document.getElementById('case-skip-anim');
+      var skipSpinBtn = document.getElementById('btn-skip-spin');
+      var multiGrid = document.getElementById('case-multi-grid');
+
+      function updateOpenBtnText() {
+        if (!selectedCase) return;
+        if (selectedCase.id === 'daily') {
+          selectedQty = 1;
+          qtyBar.style.display = 'none';
+          confirmOpen.textContent = 'Открыть бесплатно (1×)';
+          return;
+        }
+        qtyBar.style.display = 'flex';
+        var total = Math.round(selectedCase.price * selectedQty * 10000) / 10000;
+        confirmOpen.textContent = 'Открыть ' + selectedQty + '× — ' + tonAmount(total) + ' TON';
+      }
+
+      qtyBar.addEventListener('click', function (e) {
+        var b = e.target.closest('.case-qty-btn');
+        if (!b || spinning) return;
+        selectedQty = parseInt(b.getAttribute('data-qty'), 10) || 1;
+        qtyBar.querySelectorAll('.case-qty-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        updateOpenBtnText();
+      });
+      skipSpinBtn.addEventListener('click', function () { skipRequested = true; });
+
       function showCase(c) {
         document.getElementById('case-rewards').innerHTML = caseRewards(c).map(function (reward) {
           var chance = reward.chance === undefined ? '' : '<div class="case-reward-chance">' +
@@ -460,6 +523,8 @@
         detailsError.hidden = true;
         roulette.style.display = 'none';
         dropBanner.style.display = 'none';
+        multiGrid.style.display = 'none';
+        updateOpenBtnText();
         selectedCase = c;
         details.showModal();
         details.scrollTop = 0;
@@ -522,23 +587,71 @@
         detailsError.hidden = true;
         grid.setAttribute('aria-busy', 'true');
 
+        skipRequested = false;
         fetch('/api/open_case', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ case_id: selectedCase.id, price: selectedCase.price })
+          body: JSON.stringify({ case_id: selectedCase.id, price: selectedCase.price, count: selectedQty })
         }).then(function (r) { return r.json(); }).then(function (res) {
           if (!res.ok) { showOpenError(res.error || 'Не удалось открыть кейс'); return; }
           var drop = res.drop;
+          var drops = res.drops || [drop];
           if (!details.open) {
             stopSpin();
             window.LocalFragmentRefreshHeader?.(res.state);
-            window.LocalFragmentToast && window.LocalFragmentToast('Получено: ' + drop.title);
+            window.LocalFragmentToast && window.LocalFragmentToast(drops.length > 1 ? ('Открыто ' + drops.length + '× кейсов!') : ('Получено: ' + drop.title));
             return;
           }
+
+          function renderResultUi() {
+            stopSpin();
+            skipSpinBtn.style.display = 'none';
+            window.LocalFragmentRefreshHeader?.(res.state);
+            dropBanner.style.display = 'flex';
+            document.getElementById('drop-rarity').textContent = drops.length > 1 ? (drops.length + '× ДРОП · Топ: ' + drop.rarity) : drop.rarity;
+            document.getElementById('drop-title').textContent = drop.title;
+            var isBonus = drop.kind === 'ton';
+            var priceLabel = drop.kind === 'gift' ? 'Мин. цена коллекции' : 'Оценка';
+            document.getElementById('drop-meta').textContent = isBonus ? 'Зачислено на баланс' :
+              (drop.model ? drop.model + ' · ' : '') + 'Фон: ' + (drop.backdrop || 'Unique') +
+              ' · ' + priceLabel + ' ' + tonAmount(drop.price) + ' TON';
+            var dropLink = document.getElementById('drop-link');
+            dropLink.href = isBonus ? '/wallet' : '/my/assets';
+            dropLink.textContent = isBonus ? 'В кошелёк' : 'В профиль';
+            var art = document.getElementById('drop-art');
+            art.style.background = drop.backdrop_bg || 'linear-gradient(135deg,#248bda,#1a2026)';
+            art.innerHTML = isBonus ? '<span class="case-ton-mark" aria-hidden="true">TON</span>' :
+              drop.thumb ? '<img src="' + escapeHtml(drop.thumb) + '" style="width:74px;height:74px;object-fit:contain;">' :
+                '<span style="font-weight:700;font-size:15px;color:#fff;text-align:center;">' + escapeHtml(drop.title) + '</span>';
+
+            if (drops.length > 1) {
+              multiGrid.style.display = 'grid';
+              multiGrid.innerHTML = drops.map(function (d) {
+                var ico = d.kind === 'ton' ? '<span class="case-ton-mark" style="font-size:14px;">TON</span>' :
+                  (d.thumb ? '<img src="' + escapeHtml(d.thumb) + '" alt="" loading="lazy">' : '<span style="font-weight:700;font-size:12px;">' + escapeHtml(d.title) + '</span>');
+                return '<div class="case-multi-card">' +
+                  '<div class="case-multi-art" style="background:' + escapeHtml(d.backdrop_bg || 'linear-gradient(135deg,#248bda,#1a2026)') + ';">' + ico + '</div>' +
+                  '<div style="font-size:11.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">' + escapeHtml(d.title) + '</div>' +
+                  '<div style="font-size:10.5px;color:#6ec0ff;">' + escapeHtml(d.rarity) + ' · ' + tonAmount(d.price) + ' TON</div>' +
+                '</div>';
+              }).join('');
+            } else {
+              multiGrid.style.display = 'none';
+            }
+          }
+
           var strip = document.getElementById('case-strip');
-          var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches || skipCheck.checked;
           dropBanner.style.display = 'none';
+          multiGrid.style.display = 'none';
+          if (reduceMotion) {
+            roulette.style.display = 'none';
+            renderResultUi();
+            return;
+          }
+
           roulette.style.display = 'block';
-          document.getElementById('case-result').scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth' });
+          skipSpinBtn.style.display = 'inline-block';
+          document.getElementById('case-result').scrollIntoView({ behavior: 'smooth' });
           var winIdx = 28 + Math.floor(Math.random() * 13);
           var slots = buildReel(selectedCase, drop, winIdx).map(function (item) {
             var media = item.kind === 'ton' ? '<span class="case-ton-mark" aria-hidden="true">TON</span>' :
@@ -549,40 +662,24 @@
           strip.style.transform = 'translateX(0px)';
           strip.innerHTML = slots.join('');
           var winner = strip.children[winIdx];
-          var stopOffset = reduceMotion ? 0 : (Math.random() - 0.5) * winner.offsetWidth * 0.38;
+          var stopOffset = (Math.random() - 0.5) * winner.offsetWidth * 0.38;
           var targetX = strip.parentElement.clientWidth / 2 - winner.offsetLeft - winner.offsetWidth / 2 + stopOffset;
           var startTime = null;
           function animateSpin(ts) {
             if (!details.open) {
               stopSpin();
+              skipSpinBtn.style.display = 'none';
               window.LocalFragmentRefreshHeader?.(res.state);
               window.LocalFragmentToast && window.LocalFragmentToast('Получено: ' + drop.title);
               return;
             }
             if (!startTime) startTime = ts;
-            var p = reduceMotion ? 1 : Math.min(1, (ts - startTime) / 3400);
+            var p = skipRequested ? 1 : Math.min(1, (ts - startTime) / 3400);
             strip.style.transform = 'translateX(' + (targetX * (1 - Math.pow(1 - p, 4))).toFixed(2) + 'px)';
             if (p < 1) requestAnimationFrame(animateSpin);
             else {
-              stopSpin();
-              window.LocalFragmentRefreshHeader?.(res.state);
               winner.classList.add('is-winner');
-              dropBanner.style.display = 'flex';
-              document.getElementById('drop-rarity').textContent = drop.rarity;
-              document.getElementById('drop-title').textContent = drop.title;
-              var isBonus = drop.kind === 'ton';
-              var priceLabel = drop.kind === 'gift' ? 'Мин. цена коллекции' : 'Оценка';
-              document.getElementById('drop-meta').textContent = isBonus ? 'Зачислено на баланс' :
-                (drop.model ? drop.model + ' · ' : '') + 'Фон: ' + (drop.backdrop || 'Unique') +
-                ' · ' + priceLabel + ' ' + tonAmount(drop.price) + ' TON';
-              var dropLink = document.getElementById('drop-link');
-              dropLink.href = isBonus ? '/wallet' : '/my/assets';
-              dropLink.textContent = isBonus ? 'В кошелёк' : 'В профиль';
-              var art = document.getElementById('drop-art');
-              art.style.background = drop.backdrop_bg || 'linear-gradient(135deg,#248bda,#1a2026)';
-              art.innerHTML = isBonus ? '<span class="case-ton-mark" aria-hidden="true">TON</span>' :
-                drop.thumb ? '<img src="' + escapeHtml(drop.thumb) + '" style="width:74px;height:74px;object-fit:contain;">' :
-                  '<span style="font-weight:700;font-size:15px;color:#fff;text-align:center;">' + escapeHtml(drop.title) + '</span>';
+              renderResultUi();
             }
           }
           requestAnimationFrame(animateSpin);

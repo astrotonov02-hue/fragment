@@ -104,6 +104,7 @@ def get_rates_snapshot():
         return dict(LIVE_RATES), dict(LIVE_CHANGES)
 
 UPGRADE_PREVIEWS = {}
+UPGRADE_ROLL_SCALE = 1_000_000
 BUYER_WELCOME = 'Выкупаю NFT-подарки, номера +888 и юзернеймы. Нажми ниже, чтобы оценить инвентарь.'
 
 DEFAULT_STATE = {
@@ -2165,79 +2166,102 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             today = timestamp.date().isoformat()
             if case_id == 'daily' and state.get('daily_case_date') == today:
                 return self.send_json(409, {'ok': False, 'error': 'Бесплатный кейс уже открыт сегодня'})
+            try:
+                count = int(payload.get('count') or 1)
+            except (TypeError, ValueError):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректное количество кейсов'})
+            if count not in (1, 2, 5, 10, 15, 220):
+                return self.send_json(400, {'ok': False, 'error': 'Доступно: 1, 2, 5, 10, 15 или 220 кейсов'})
+            if case_id == 'daily' and count != 1:
+                return self.send_json(400, {'ok': False, 'error': 'Ежедневный кейс можно открыть только 1 раз'})
             cost = case_obj['price']
             if 'price' in payload and parse_amount(payload['price']) != cost:
                 return self.send_json(409, {'ok': False, 'error': 'Цена кейса изменилась. Обновите страницу.'})
-            if state['user']['ton_balance'] < cost:
+            total_cost = round(cost * count, 4)
+            if state['user']['ton_balance'] < total_cost:
                 return self.send_json(400, {'ok': False, 'error': 'Недостаточно TON на балансе'})
 
-            state['user']['ton_balance'] = round(state['user']['ton_balance'] - cost, 4)
+            state['user']['ton_balance'] = round(state['user']['ton_balance'] - total_cost, 4)
             reward_weights = case_obj.get('reward_weights')
-            drop_kind = random.choices(list(reward_weights), weights=list(reward_weights.values()))[0] if reward_weights else case_obj['cat']
-            if case_id == 'daily':
-                rarity = 'Uncommon' if drop_kind == 'gift' else 'Common'
-                val = round(random.uniform(*DAILY_CASE_BONUS), 2) if drop_kind == 'ton' else 0
-            else:
-                weights = [weight for weight, _ in CASE_REWARDS.values()]
-                rarity = random.choices(list(CASE_REWARDS), weights=weights)[0]
-                val = round(cost * CASE_REWARDS[rarity][1], 2)
+            taken_gifts, taken_nums, taken_unames = get_taken_sets(state)
+            drops = []
+            ton_won_total = 0.0
+            for _ in range(count):
+                drop_kind = random.choices(list(reward_weights), weights=list(reward_weights.values()))[0] if reward_weights else case_obj['cat']
+                if case_id == 'daily':
+                    rarity = 'Uncommon' if drop_kind == 'gift' else 'Common'
+                    val = round(random.uniform(*DAILY_CASE_BONUS), 2) if drop_kind == 'ton' else 0
+                else:
+                    weights = [weight for weight, _ in CASE_REWARDS.values()]
+                    rarity = random.choices(list(CASE_REWARDS), weights=weights)[0]
+                    val = round(cost * CASE_REWARDS[rarity][1], 2)
 
-            if drop_kind != 'ton':
-                taken_gifts, taken_nums, taken_unames = get_taken_sets(state)
-            if drop_kind == 'ton':
-                state['user']['ton_balance'] = round(state['user']['ton_balance'] + val, 4)
-                drop = {'kind': 'ton', 'title': f'+{val:g} TON', 'rarity': rarity, 'price': val, 'thumb': ''}
-            elif drop_kind == 'number':
-                pool_nums = [n for n in ['+888 0000 0001', '+888 8888 8888', '+888 1337 1337', '+888 7777 0000', '+888 0007 0007', '+888 9999 0000'] if re.sub(r'\D', '', n) not in taken_nums]
-                if pool_nums:
-                    num = random.choice(pool_nums)
+                if drop_kind == 'ton':
+                    state['user']['ton_balance'] = round(state['user']['ton_balance'] + val, 4)
+                    ton_won_total = round(ton_won_total + val, 4)
+                    drop = {'kind': 'ton', 'title': f'+{val:g} TON', 'rarity': rarity, 'price': val, 'thumb': ''}
+                elif drop_kind == 'number':
+                    pool_nums = [n for n in ['+888 0000 0001', '+888 8888 8888', '+888 1337 1337', '+888 7777 0000', '+888 0007 0007', '+888 9999 0000'] if re.sub(r'\D', '', n) not in taken_nums]
+                    if pool_nums:
+                        num = random.choice(pool_nums)
+                    else:
+                        while True:
+                            num = f'+888 {random.randint(1000,9999)} {random.randint(1000,9999)}'
+                            if re.sub(r'\D', '', num) not in taken_nums:
+                                break
+                    taken_nums.add(re.sub(r'\D', '', num))
+                    drop = {'kind': 'number', 'title': num, 'rarity': rarity, 'price': val, 'backdrop': random.choice(GIFT_BACKDROPS), 'thumb': ''}
+                    state['owned_numbers'].insert(0, {'number': num, 'price': val, 'acquired_at': now, 'source': f'Case ({rarity})'})
+                elif drop_kind == 'username':
+                    pool_names = [u for u in ['@void', '@null', '@zero', '@ton', '@a', '@god', '@king', '@ghost', '@apex', '@obsidian', '@onyx', '@cipher'] if u.lower() not in taken_unames]
+                    if pool_names:
+                        uname = random.choice(pool_names)
+                    else:
+                        while True:
+                            uname = '@tag' + uuid.uuid4().hex[:8]
+                            if uname.lower() not in taken_unames:
+                                break
+                    taken_unames.add(uname.lower())
+                    drop = {'kind': 'username', 'title': uname, 'rarity': rarity, 'price': val, 'backdrop': random.choice(GIFT_BACKDROPS), 'thumb': ''}
+                    state['owned_usernames'].insert(0, {'name': uname, 'address': uname.lstrip('@') + '.t.me', 'price': val, 'acquired_at': now, 'source': f'Case ({rarity})'})
                 else:
+                    if case_obj.get('slug'):
+                        slug = case_obj['slug']
+                    elif gift_weights := case_obj.get('gift_weights'):
+                        slug = random.choices(list(gift_weights), weights=list(gift_weights.values()))[0]
+                    else:
+                        slug = random.choice(case_obj['gift_slugs'])
+                    val = GIFT_FLOORS[slug]
+                    attempts = 0
                     while True:
-                        num = f'+888 {random.randint(1000,9999)} {random.randint(1000,9999)}'
-                        if re.sub(r'\D', '', num) not in taken_nums:
+                        gid = random.randint(1, 99999 if attempts > 30 else 9999)
+                        title = f'{slug_to_title(slug)} #{gid}'
+                        if title.lower() not in taken_gifts:
                             break
-                drop = {'kind': 'number', 'title': num, 'rarity': rarity, 'price': val, 'backdrop': random.choice(GIFT_BACKDROPS), 'thumb': ''}
-                state['owned_numbers'].insert(0, {'number': num, 'price': val, 'acquired_at': now, 'source': f'Case ({rarity})'})
-            elif drop_kind == 'username':
-                pool_names = [u for u in ['@void', '@null', '@zero', '@ton', '@a', '@god', '@king', '@ghost', '@apex', '@obsidian', '@onyx', '@cipher'] if u.lower() not in taken_unames]
-                if pool_names:
-                    uname = random.choice(pool_names)
-                else:
-                    while True:
-                        uname = '@tag' + uuid.uuid4().hex[:8]
-                        if uname.lower() not in taken_unames:
-                            break
-                drop = {'kind': 'username', 'title': uname, 'rarity': rarity, 'price': val, 'backdrop': random.choice(GIFT_BACKDROPS), 'thumb': ''}
-                state['owned_usernames'].insert(0, {'name': uname, 'address': uname.lstrip('@') + '.t.me', 'price': val, 'acquired_at': now, 'source': f'Case ({rarity})'})
-            else:
-                if case_obj.get('slug'):
-                    slug = case_obj['slug']
-                elif gift_weights := case_obj.get('gift_weights'):
-                    slug = random.choices(list(gift_weights), weights=list(gift_weights.values()))[0]
-                else:
-                    slug = random.choice(case_obj['gift_slugs'])
-                val = GIFT_FLOORS[slug]
-                while True:
-                    gid = random.randint(1, 9999)
-                    title = f'{slug_to_title(slug)} #{gid}'
-                    if title.lower() not in taken_gifts:
-                        break
-                model = random.choice(GIFT_MODELS)
-                backdrop = random.choice(GIFT_BACKDROPS)
-                thumb = f'/file/gifts/{slug}/thumb.webp'
-                drop = {'kind': 'gift', 'title': title, 'slug': slug, 'model': model, 'backdrop': backdrop, 'backdrop_bg': BACKDROP_STYLES[backdrop], 'rarity': rarity, 'price': val, 'thumb': thumb}
-                state['owned_gifts'].insert(0, {
-                    'slug': slug, 'title': title, 'model': model, 'backdrop': backdrop,
-                    'backdrop_bg': BACKDROP_STYLES[backdrop], 'price': val, 'thumb': thumb,
-                    'acquired_at': now, 'source': f'Case ({rarity})'
-                })
+                        attempts += 1
+                    taken_gifts.add(title.lower())
+                    model = random.choice(GIFT_MODELS)
+                    backdrop = random.choice(GIFT_BACKDROPS)
+                    thumb = f'/file/gifts/{slug}/thumb.webp'
+                    drop = {'kind': 'gift', 'title': title, 'slug': slug, 'model': model, 'backdrop': backdrop, 'backdrop_bg': BACKDROP_STYLES[backdrop], 'rarity': rarity, 'price': val, 'thumb': thumb}
+                    state['owned_gifts'].insert(0, {
+                        'slug': slug, 'title': title, 'model': model, 'backdrop': backdrop,
+                        'backdrop_bg': BACKDROP_STYLES[backdrop], 'price': val, 'thumb': thumb,
+                        'acquired_at': now, 'source': f'Case ({rarity})'
+                    })
+                drops.append(drop)
 
             if case_id == 'daily':
                 state['daily_case_date'] = today
-            ledger_amount = f'+{val:g} TON' if drop_kind == 'ton' else f'-{cost} TON' if cost else '0 TON'
-            state['history'].insert(0, {'time': now, 'action': f'Case Drop [{rarity}]: {drop["title"]}', 'amount': ledger_amount})
+            if count == 1:
+                d0 = drops[0]
+                ledger_amount = f'+{d0["price"]:g} TON' if d0['kind'] == 'ton' else f'-{cost} TON' if cost else '0 TON'
+                state['history'].insert(0, {'time': now, 'action': f'Case Drop [{d0["rarity"]}]: {d0["title"]}', 'amount': ledger_amount})
+            else:
+                state['history'].insert(0, {'time': now, 'action': f'Открыто {count}× {case_obj.get("title", case_id)}', 'amount': f'-{total_cost:g} TON'})
             save_state(state)
-            return self.send_json(200, {'ok': True, 'drop': drop, 'state': state})
+            best_drop = max(drops, key=lambda d: d.get('price') or 0)
+            return self.send_json(200, {'ok': True, 'drop': best_drop, 'drops': drops, 'count': count, 'state': state_response(state, auth_user)})
 
         if path == '/api/wallet/send':
             to_addr = (payload.get('to') or '').strip()
@@ -2501,8 +2525,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
 
             prize_value = target['price'] if target_kind == 'gift' else win_val
             win_chance = min(0.85, 0.90 * stake_val / prize_value)
-            win_pct = win_chance * 100.0
-            display_chance = round(win_pct, 4)
+            winning_units = max(1, round(win_chance * UPGRADE_ROLL_SCALE))
+            display_chance = winning_units * 100 / UPGRADE_ROLL_SCALE
             if is_preview:
                 new_id = uuid.uuid4().hex
                 if len(UPGRADE_PREVIEWS) >= 100:
@@ -2519,9 +2543,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 state[stake_type].pop(idx)
 
             flip = bool(payload.get("flip", False))
-            roll_pct = random.random() * 100.0
-            won = (roll_pct >= (100.0 - win_pct)) if flip else (roll_pct < win_pct)
-            roll_deg = round(roll_pct * 3.6, 4)
+            roll = secrets.randbelow(UPGRADE_ROLL_SCALE)
+            won = roll >= UPGRADE_ROLL_SCALE - winning_units if flip else roll < winning_units
+            roll_pct = roll * 100 / UPGRADE_ROLL_SCALE
+            roll_deg = roll * 360 / UPGRADE_ROLL_SCALE
             result_item = None
 
             if won:
@@ -2549,10 +2574,14 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             else:
                 state['history'].insert(0, {'time': now, 'action': f'Upgrader LOST {mult:g}x: {stake_label}', 'amount': '0 TON'})
 
+            state['history'][0]['upgrade_draw'] = {'roll': roll_pct, 'chance': display_chance, 'flip': flip}
             save_state(state)
             if target is not None and preview_id:
                 del UPGRADE_PREVIEWS[preview_id]
-            return self.send_json(200, {'ok': True, 'won': won, 'chance': display_chance, 'roll_deg': roll_deg, 'flip': flip, 'result': result_item, 'state': state})
+            return self.send_json(200, {
+                'ok': True, 'won': won, 'chance': display_chance, 'roll': roll_pct,
+                'roll_deg': roll_deg, 'flip': flip, 'result': result_item, 'state': state,
+            })
 
         if path == '/api/bot/action':
             action = payload.get('action')
