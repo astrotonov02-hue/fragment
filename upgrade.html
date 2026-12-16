@@ -279,12 +279,22 @@
       var targetKind = 'ton';
       var selectedItems = new Set();
       var assetBuckets = ['owned_gifts', 'owned_numbers', 'owned_usernames'];
+      var assetLabels = {
+        owned_gifts: { all: 'Все подарки', short: 'Подарки' },
+        owned_numbers: { all: 'Все номера', short: '+888' },
+        owned_usernames: { all: 'Все юзернеймы', short: '@Имена' }
+      };
       var skipAnimation = false;
       var flipZone = false;
       var spinning = false;
       var soundOn = true;
       var CIRC = 2 * Math.PI * 108;
       var audioCtx = null;
+      var soundGain = null;
+      var soundFiles = null;
+      var soundBuffers = {};
+      var soundLoads = {};
+      var soundCue = 0;
       var targetPreview = null;
       var previewPending = null;
       var previewFailed = null;
@@ -302,47 +312,54 @@
       var needle = document.getElementById('needle-wrap');
       var needleAngle = 0;
 
-      function getCtx() {
-        var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return null;
-        if (!audioCtx) audioCtx = new AudioContextClass();
-        if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
-        return audioCtx;
-      }
-
-      function synthNote(ctx, time, duration, wave, pitch, endPitch, volume) {
-        var oscillator = ctx.createOscillator();
-        var gain = ctx.createGain();
-        oscillator.type = wave;
-        oscillator.frequency.setValueAtTime(pitch, time);
-        oscillator.frequency.exponentialRampToValueAtTime(endPitch, time + duration);
-        gain.gain.setValueAtTime(0.0001, time);
-        gain.gain.exponentialRampToValueAtTime(volume, time + Math.min(0.013, duration / 3));
-        gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-        oscillator.connect(gain).connect(ctx.destination);
-        oscillator.start(time);
-        oscillator.stop(time + duration);
+      function preloadSounds() {
+        if (soundFiles) return;
+        soundFiles = {};
+        ['start', 'tick', 'win', 'lose'].forEach(function (name) {
+          soundFiles[name] = fetch('/file/sounds/upgrade/' + name + '.wav').then(function (response) {
+            return response.ok ? response.arrayBuffer() : null;
+          }).catch(function () { return null; });
+        });
       }
 
       function playSound(type, strength = 1) {
-        if (!soundOn) return;
+        if (!soundOn || document.hidden) return;
+        var cue = type === 'tick' ? soundCue : ++soundCue;
         try {
-          var ctx = getCtx();
-          if (!ctx) return;
-          var t = ctx.currentTime;
-          if (type === 'tick') {
-            synthNote(ctx, t, 0.036, 'triangle', 660 + 320 * strength, 420, 0.016 * strength);
-          } else if (type === 'win') {
-            [440, 554.37, 659.25, 880].forEach(function (pitch, index) {
-              synthNote(ctx, t + index * 0.07, 0.31, 'triangle', pitch, pitch, 0.029);
-              synthNote(ctx, t + index * 0.07, 0.14, 'sine', pitch * 2, pitch * 2, 0.009);
+          if (!audioCtx) {
+            var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            audioCtx = new AudioContextClass();
+            soundGain = audioCtx.createGain();
+            soundGain.gain.value = 0.55;
+            soundGain.connect(audioCtx.destination);
+            preloadSounds();
+            Object.keys(soundFiles).forEach(function (name) {
+              soundLoads[name] = soundFiles[name].then(function (data) {
+                if (data) return audioCtx.decodeAudioData(data);
+              }).then(function (buffer) {
+                if (buffer) soundBuffers[name] = buffer;
+                return buffer;
+              }).catch(function () { return null; });
             });
-          } else if (type === 'lose') {
-            synthNote(ctx, t, 0.23, 'triangle', 220, 196, 0.026);
-            synthNote(ctx, t + 0.085, 0.24, 'sine', 155.56, 130.81, 0.023);
-          } else {
-            synthNote(ctx, t, 0.14, 'sine', 280, 420, 0.025);
           }
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+          function play(buffer) {
+            if (!buffer || cue !== soundCue || !soundOn || document.hidden) return;
+            var source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            if (type === 'tick') {
+              var gain = audioCtx.createGain();
+              gain.gain.value = 0.28 + strength * 0.44;
+              source.playbackRate.value = 0.92 + strength * 0.12;
+              source.connect(gain).connect(soundGain);
+            } else {
+              source.connect(soundGain);
+            }
+            source.start();
+          }
+          if (soundBuffers[type]) play(soundBuffers[type]);
+          else if (type !== 'tick') soundLoads[type].then(play).catch(function () {});
         } catch (error) {
           // A missing audio device must not interrupt a round.
         }
@@ -355,10 +372,13 @@
         soundButton.setAttribute('aria-pressed', soundOn);
       }
       renderSoundButton();
+      if (soundOn) preloadSounds();
       soundButton.addEventListener('click', function () {
         soundOn = !soundOn;
+        soundCue++;
         try { localStorage.setItem('fragment-upgrade-sound', soundOn ? 'on' : 'off'); } catch (error) {}
         renderSoundButton();
+        if (soundGain) soundGain.gain.value = soundOn ? 0.55 : 0;
         if (soundOn) playSound('start');
       });
 
@@ -621,10 +641,14 @@
           document.getElementById('stake-amt').addEventListener('input', stakeInputChanged);
         } else {
           var arr = state[stakeType] || [];
-          var pickedCount = selectedAssets().length;
-          box.innerHTML = '<div class="inv-pick-tools"><button type="button" class="seg-btn" data-pick="category">Вся вкладка</button>' +
-            '<button type="button" class="seg-btn" data-pick="all">Все активы</button><button type="button" class="seg-btn" data-pick="none">Снять выбор</button></div>' +
-            '<div style="color:var(--upg-muted);font-size:12px;">Выбрано ' + pickedCount + '</div>' +
+          var picked = selectedAssets();
+          var breakdown = assetBuckets.map(function (bucket) {
+            var count = picked.filter(function (entry) { return entry.bucket === bucket; }).length;
+            return count ? assetLabels[bucket].short + ' × ' + count : '';
+          }).filter(Boolean).join(' · ');
+          box.innerHTML = '<div class="inv-pick-tools"><button type="button" class="seg-btn" data-pick="category">' + assetLabels[stakeType].all + '</button>' +
+            '<button type="button" class="seg-btn" data-pick="all">Весь инвентарь</button><button type="button" class="seg-btn" data-pick="none">Снять выбор</button></div>' +
+            '<div style="color:var(--upg-muted);font-size:12px;">' + (breakdown || 'Ничего не выбрано') + '</div>' +
             '<div class="inv-pick-grid">' + arr.map(function (it, idx) {
             var lbl = it.title || it.number || it.name;
             var selected = selectedItems.has(stakeKey(stakeType, it));
@@ -652,10 +676,15 @@
           var key = stakeKey(stakeType, state[stakeType][Number(card.dataset.idx)]);
           if (selectedItems.has(key)) selectedItems.delete(key);
           else selectedItems.add(key);
-        } else if (tool.dataset.pick === 'none') selectedItems.clear();
-        else (tool.dataset.pick === 'all' ? assetBuckets : [stakeType]).forEach(function (bucket) {
-          state[bucket].forEach(function (item) { if (Number(item.price) > 0) selectedItems.add(stakeKey(bucket, item)); });
-        });
+        } else {
+          selectedItems.clear();
+          if (tool.dataset.pick !== 'none') {
+            var buckets = tool.dataset.pick === 'all' ? assetBuckets : [stakeType];
+            buckets.forEach(function (bucket) {
+              state[bucket].forEach(function (item) { if (Number(item.price) > 0) selectedItems.add(stakeKey(bucket, item)); });
+            });
+          }
+        }
         if (lastRound) clearRound();
         renderStake();
       });
@@ -686,9 +715,6 @@
         document.querySelectorAll('#stake-tabs .seg-btn').forEach(function (x) { x.classList.remove('active'); });
         b.classList.add('active');
         stakeType = b.getAttribute('data-st');
-        if (assetBuckets.includes(stakeType) && !selectedItems.size && state[stakeType]?.length) {
-          selectedItems.add(stakeKey(stakeType, state[stakeType][0]));
-        }
         var autoTarget = stakeType === 'owned_gifts' ? 'gift' : (stakeType === 'owned_numbers' ? 'number' : (stakeType === 'owned_usernames' ? 'username' : (stakeType === 'usdt' ? 'usdt' : 'ton')));
         targetKind = autoTarget;
         document.querySelectorAll('#target-row .seg-btn').forEach(function (x) {
@@ -753,7 +779,7 @@
             needleAngle = startAngle + travel * eased;
             needle.style.transform = 'rotate(' + needleAngle.toFixed(2) + 'deg)';
             var mark = Math.floor(needleAngle / 15);
-            if (!reducedMotion && !document.hidden && mark > lastMark && ts - lastTickTime >= 60) {
+            if (p < 1 && !document.hidden && mark > lastMark && ts - lastTickTime >= 60) {
               playSound('tick', Math.max(0.35, 1 - p * 0.65));
               lastMark = mark;
               lastTickTime = ts;
