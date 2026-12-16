@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html class="header-tabs" lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Настройки — Fragment</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="shortcut icon" href="/img/fragment.ico" type="image/x-icon" />
+  <link href="/css/font-roboto.css?1" rel="stylesheet" type="text/css">
+  <link href="/css/bootstrap.min.css?3" rel="stylesheet">
+  <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
+  <link href="/css/auction.css?114" rel="stylesheet">
+  <style>
+    .settings-page {
+      color-scheme: dark; --set-ink: #edf2fb; --set-muted: #b6c1d5; --set-edge: #c9daff27;
+      font-family: Roboto, sans-serif;
+    }
+    .settings-page #aj_content {
+      background: radial-gradient(ellipse at 10% 0, var(--local-theme-light, #475e91), transparent 49%),
+        radial-gradient(ellipse at 100% 10%, var(--local-theme-glow, #574971), transparent 44%), var(--local-bg, #151c2d);
+    }
+    .set-shell { width: 100%; max-width: 1160px; margin: clamp(20px, 4vw, 46px) auto 60px; padding: 0 16px; color: var(--set-ink); }
+    .set-heading { margin: 0 0 20px; font: 700 clamp(29px, 4.5vw, 43px)/1.1 ProductSans, Roboto, sans-serif; color: inherit; }
+    .set-form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .set-form > div { min-width: 0; display: grid; gap: 14px; }
+    .set-card {
+      min-width: 0; border: 1px solid var(--set-edge); border-radius: 22px; padding: clamp(13px, 2vw, 21px);
+      background: linear-gradient(145deg, #d6e5ff16, #a5baff06 55%), color-mix(in srgb, var(--local-card, #242e43) 84%, transparent);
+      box-shadow: inset 0 1px #ffffff18, 0 14px 36px #0f172845; backdrop-filter: blur(16px);
+    }
+    .set-title { margin: 0 0 13px; font: 700 20px/1.1 ProductSans, Roboto, sans-serif; color: inherit; }
+    .set-card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; }
+    .set-card-head .set-title { margin: 0; }
+    .set-profile-link {
+      padding: 6px 10px; border: 1px solid var(--set-edge); border-radius: 999px;
+      color: var(--local-accent, #a4baff); background: #e7efff0d; font-size: 13px;
+    }
+    .set-profile-link:hover { color: var(--set-ink); text-decoration: none; background: #e7efff22; }
+    .set-shell :focus-visible { outline: 2px solid var(--local-accent, #a4baff); outline-offset: 3px; }
+    .theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+    .theme-tile {
+      position: relative; min-width: 0; padding: 5px; background: #10152061; color: var(--set-ink);
+      border: 1px solid var(--set-edge); border-radius: 13px; text-align: left;
+    }
+    .theme-tile:hover { border-color: var(--set-muted); }
+    .theme-tile.active { border-color: var(--local-accent, #a4baff); box-shadow: inset 0 0 0 1px var(--local-accent, #a4baff); }
+    .theme-tile.active::after {
+      content: "✓"; position: absolute; right: 9px; top: 9px; display: grid; place-items: center;
+      width: 20px; height: 20px; border-radius: 50%; color: #141823; background: var(--theme-accent);
+    }
+    .theme-thumb {
+      display: grid; grid-template-columns: 31% minmax(0, 1fr); grid-template-rows: 18% 1fr;
+      gap: 3px; aspect-ratio: 1.65; min-width: 0; padding: 6px; border-radius: 8px; overflow: hidden;
+      background: linear-gradient(135deg, var(--theme-light), var(--theme-bg) 70%);
+    }
+    .theme-thumb-top, .theme-thumb-nav, .theme-thumb-body {
+      min-width: 0; border-radius: 4px; background: var(--theme-card); border: 1px solid #dfeaff26;
+    }
+    .theme-thumb-top { grid-column: 1 / -1; opacity: .8; }
+    .theme-thumb-nav, .theme-thumb-body { display: grid; align-content: end; gap: 4px; padding: 5px 4px; }
+    .theme-thumb-nav::before, .theme-thumb-nav::after, .theme-thumb-body::before, .theme-thumb-body::after {
+      content: ""; height: 3px; border-radius: 999px; background: #e8edff45;
+    }
+    .theme-thumb-body::before { width: 52%; }
+    .theme-thumb-body::after { width: 51%; height: 5px; justify-self: end; background: var(--theme-accent); }
+    .theme-name { display: block; padding: 6px 3px 4px; font-size: 13px; font-weight: 600; }
+    .accent-group { margin-top: 16px; }
+    .accent-label { margin: 0 0 8px; font-size: 13px; color: var(--set-muted); font-weight: 500; }
+    .accent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .accent-swatch {
+      width: 27px; height: 27px; border-radius: 50%; border: 1px solid #fff5;
+      background: var(--swatch); color: #141823; font-weight: 800; font-size: 13px;
+    }
+    .accent-swatch.active::before { content: "✓"; }
+    .set-field { display: grid; gap: 5px; margin-bottom: 10px; min-width: 0; }
+    .set-field label { font-size: 13px; color: var(--set-muted); margin: 0; font-weight: 500; }
+    .set-input {
+      width: 100%; min-width: 0; padding: 9px 10px; background: #11172695; border: 1px solid var(--set-edge);
+      color: var(--set-ink); border-radius: 11px; font: 400 14px/1.35 Roboto, sans-serif;
+    }
+    .set-input::placeholder { color: var(--set-muted); opacity: .85; }
+    textarea.set-input { resize: vertical; min-height: 65px; }
+    .set-toggle-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px;
+      padding: 9px 0; border-bottom: 1px solid #c9daff19; color: var(--set-ink); font-weight: 400;
+    }
+    .set-toggle-row:last-child { border-bottom: 0; }
+    .set-toggle-row input {
+      appearance: none; flex: none; width: 39px; height: 23px; margin: 0; cursor: pointer; border-radius: 99px;
+      border: 1px solid var(--set-edge); background: #131b2b;
+    }
+    .set-toggle-row input::before {
+      content: ""; display: block; width: 15px; height: 15px; margin: 3px;
+      border-radius: 50%; background: #acc0d9;
+    }
+    .set-toggle-row input:checked { background: var(--local-accent, #a4baff); }
+    .set-toggle-row input:checked::before { transform: translateX(16px); background: var(--local-accent-ink, #141823); }
+    .set-save { width: 100%; margin-top: 4px; padding: 10px 12px; border-radius: 12px; font-weight: 700; }
+    .set-status { margin: 7px 0 0; color: var(--set-muted); font-size: 13px; }
+    .set-status:empty { display: none; }
+    .set-phone-note { margin: 0 0 12px; color: var(--set-muted); font-size: 13px; }
+    #account-phone[hidden], #account-phone [hidden] { display: none; }
+    @media (max-width: 760px) { .set-form { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 440px) {
+      .set-shell { padding-inline: 9px; }
+      .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body class="emoji_image settings-page">
+  <div id="aj_content">
+    <header class="tm-header with-tabs">
+      <div class="tm-header-logo">
+        <a href="/" class="tm-logo js-header-logo js-logo js-random-logo js-logo-hoverable">
+          <i class="tm-logo-icon js-logo-icon"></i>
+          <i class="tm-logo-text"></i>
+        </a>
+      </div>
+      <div class="tm-header-body">
+        <div class="tm-header-tabs-wrap">
+          <div class="tm-header-tabs tm-x-scrollable js-x-scrollable">
+            <a href="/" class="tm-header-tab">Usernames</a>
+            <a href="/numbers" class="tm-header-tab">Numbers</a>
+            <a href="/gifts" class="tm-header-tab">Gifts</a>
+            <a href="/stars" class="tm-header-tab">Stars</a>
+            <a href="/premium" class="tm-header-tab">Premium</a>
+            <a href="/cases" class="tm-header-tab">Cases</a>
+            <a href="/ads" class="tm-header-tab">Ads</a>
+          </div>
+        </div>
+      </div>
+      <div class="tm-header-actions tm-header-actions-wide"></div>
+    </header>
+
+    <main class="set-shell">
+      <h1 class="set-heading">Настройки</h1>
+      <div class="set-form">
+      <div>
+        <form class="set-card" id="account-phone" hidden>
+          <h2 class="set-title">Номер для входа</h2>
+          <div class="set-field" id="set-phone-base-field">
+            <label for="set-base-phone">Базовый номер +7</label>
+            <input id="set-base-phone" class="set-input" type="tel" autocomplete="tel" placeholder="+7 999 123-45-67" maxlength="24">
+          </div>
+          <div class="set-field" id="set-phone-active-field" hidden>
+            <label for="set-active-phone">Активный номер</label>
+            <select id="set-active-phone" class="set-input"></select>
+          </div>
+          <p class="set-phone-note" id="set-phone-note"></p>
+          <button type="submit" class="btn btn-primary set-save" id="set-phone-button" disabled></button>
+          <p class="set-status" id="set-phone-status" role="status"></p>
+        </form>
+        <section class="set-card">
+          <h2 class="set-title" id="theme-title">Оформление</h2>
+          <div class="theme-grid" id="theme-grid" role="group" aria-labelledby="theme-title"></div>
+          <div class="accent-group">
+            <h3 class="accent-label" id="accent-title">Акцентный цвет</h3>
+            <div class="accent-row" id="accent-swatches" role="group" aria-labelledby="accent-title"></div>
+          </div>
+        </section>
+
+        <section class="set-card">
+          <h2 class="set-title">Отображение профиля</h2>
+          <label class="set-toggle-row">
+            <span>Парящие подарки вокруг аватара</span>
+            <input type="checkbox" id="set-float-gifts">
+          </label>
+          <label class="set-toggle-row">
+            <span>Звезда Telegram Premium у имени</span>
+            <input type="checkbox" id="set-prem-badge">
+          </label>
+        </section>
+      </div>
+
+      <form id="settings-form">
+        <section class="set-card">
+          <div class="set-card-head">
+            <h2 class="set-title">Профиль</h2>
+            <a href="/my/assets" class="set-profile-link">Открыть профиль</a>
+          </div>
+          <div class="set-field"><label for="set-name">Имя</label><input type="text" id="set-name" class="set-input"></div>
+          <div class="set-field"><label for="set-username">Юзернейм</label><input type="text" id="set-username" class="set-input"></div>
+          <div class="set-field"><label for="set-status">Статус</label><input type="text" id="set-status" class="set-input"></div>
+          <div class="set-field"><label for="set-bio">О себе</label><textarea id="set-bio" class="set-input" rows="2"></textarea></div>
+          <div class="set-field"><label for="set-emoji">Символ аватара</label><input type="text" id="set-emoji" class="set-input" placeholder="Первая буква имени по умолчанию"></div>
+          <div class="set-field"><label for="set-wallet">Адрес кошелька TON</label><input type="text" id="set-wallet" class="set-input"></div>
+          <button type="submit" id="btn-save-settings" class="btn btn-primary set-save" disabled>Сохранить настройки</button>
+          <p class="set-status" id="set-status-line" role="status"></p>
+        </section>
+      </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/jquery.min.js?1"></script>
+  <script src="/js/bootstrap.min.js"></script>
+  <script src="/js/local-clone.js"></script>
+  <script>
+    (function () {
+      var themes = window.LocalThemePalettes;
+      var themeGrid = document.getElementById('theme-grid');
+      var accentRow = document.getElementById('accent-swatches');
+      var form = document.getElementById('settings-form');
+      var submit = document.getElementById('btn-save-settings');
+      var status = document.getElementById('set-status-line');
+      var phoneForm = document.getElementById('account-phone');
+      var basePhoneField = document.getElementById('set-phone-base-field');
+      var basePhone = document.getElementById('set-base-phone');
+      var activePhoneField = document.getElementById('set-phone-active-field');
+      var activePhone = document.getElementById('set-active-phone');
+      var phoneButton = document.getElementById('set-phone-button');
+      var phoneNote = document.getElementById('set-phone-note');
+      var phoneStatus = document.getElementById('set-phone-status');
+      var phoneSettings;
+      var ownedPhones = [];
+      var fields = {
+        name: 'set-name', username: 'set-username', status_text: 'set-status',
+        bio: 'set-bio', avatar_emoji: 'set-emoji', wallet: 'set-wallet'
+      };
+      var toggles = { show_floating_gifts: 'set-float-gifts', show_premium_badge: 'set-prem-badge' };
+      var selectedTheme = 'fragment';
+      var selectedAccent = themes.fragment.accent;
+
+      function renderChoices() {
+        themeGrid.innerHTML = Object.entries(themes).map(function ([id, theme]) {
+          var style = '--theme-bg:' + theme.bg + ';--theme-card:' + theme.card +
+            ';--theme-light:' + theme.light + ';--theme-accent:' + theme.accent;
+          return '<button type="button" class="theme-tile" data-theme="' + id + '" style="' + style + '">' +
+            '<span class="theme-thumb" aria-hidden="true"><span class="theme-thumb-top"></span>' +
+            '<span class="theme-thumb-nav"></span><span class="theme-thumb-body"></span></span>' +
+            '<span class="theme-name">' + theme.name + '</span></button>';
+        }).join('');
+
+        var accents = Object.values(themes).map(function (theme) {
+          return [theme.accent, theme.name];
+        });
+        accents.push(['#efdbac', 'Лён'], ['#b2d8fa', 'Иней']);
+        if (!accents.some(function ([hex]) { return hex === selectedAccent; })) accents.push([selectedAccent, 'Свой цвет']);
+        accentRow.innerHTML = accents.map(function ([hex, name]) {
+          return '<button type="button" class="accent-swatch" data-col="' + hex + '" aria-label="' +
+            name + '" title="' + name + '" style="--swatch:' + hex + '"></button>';
+        }).join('');
+        updateSelection();
+      }
+
+      function updateSelection() {
+        document.querySelectorAll('#theme-grid [data-theme], #accent-swatches [data-col]').forEach(function (button) {
+          var active = button.dataset.theme === selectedTheme || button.dataset.col === selectedAccent;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', active);
+        });
+      }
+
+      function preview() {
+        updateSelection();
+        window.LocalApplyTheme({ theme: selectedTheme, accent: selectedAccent }, { preview: true });
+        status.textContent = 'Предпросмотр. Нажмите «Сохранить настройки», чтобы применить тему.';
+      }
+
+      themeGrid.addEventListener('click', function (e) {
+        var tile = e.target.closest('.theme-tile');
+        if (!tile || submit.disabled) return;
+        selectedTheme = tile.dataset.theme;
+        selectedAccent = themes[selectedTheme].accent;
+        preview();
+      });
+
+      accentRow.addEventListener('click', function (e) {
+        var swatch = e.target.closest('.accent-swatch');
+        if (!swatch || submit.disabled) return;
+        selectedAccent = swatch.dataset.col;
+        preview();
+      });
+
+      function renderPhone(settings) {
+        phoneSettings = settings;
+        basePhoneField.hidden = !!settings;
+        basePhone.required = !settings;
+        activePhoneField.hidden = !settings;
+        phoneButton.textContent = settings ? 'Сменить номер для входа' : 'Привязать номер';
+        phoneNote.textContent = 'Для входа нужен активный номер и ваш пароль. Если +888 уйдёт из коллекции, снова будет действовать +7.';
+        if (settings) {
+          activePhone.replaceChildren(new Option(window.LocalFormatPhone(settings.base) + ' · базовый', settings.base));
+          ownedPhones.forEach(function (phone) {
+            activePhone.add(new Option(window.LocalFormatPhone(phone) + ' · анонимный', phone));
+          });
+          activePhone.value = settings.current;
+        }
+        phoneButton.disabled = !!settings && activePhone.value === settings.current;
+      }
+
+      activePhone.addEventListener('change', function () {
+        phoneButton.disabled = activePhone.value === phoneSettings.current;
+        phoneStatus.textContent = '';
+      });
+
+      phoneForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (phoneButton.disabled) return;
+        phoneButton.disabled = true;
+        var phone = phoneSettings ? activePhone.value : basePhone.value.trim();
+        activePhone.disabled = basePhone.disabled = true;
+        fetch('/api/settings/phone', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: phone })
+        }).then(function (response) { return response.json(); }).then(function (result) {
+          if (!result.ok) throw new Error(result.error || 'Не удалось сохранить номер.');
+          renderPhone(result.phone);
+          phoneStatus.textContent = 'Активный номер ' + window.LocalFormatPhone(result.phone.current);
+        }).catch(function (error) {
+          phoneStatus.textContent = error.message || 'Не удалось сохранить номер.';
+          phoneButton.disabled = false;
+        }).finally(function () {
+          activePhone.disabled = basePhone.disabled = false;
+        });
+      });
+
+      fetch('/api/state').then(function (response) {
+        if (!response.ok) throw new Error('Settings unavailable');
+        return response.json();
+      }).then(function (state) {
+        var settings = state.settings || {};
+        var user = state.user || {};
+        if (state.authenticated) {
+          ownedPhones = Array.from(new Set((state.owned_numbers || []).map(function (item) {
+            return '+' + String(item.number || '').replace(/\D/g, '');
+          }).filter(function (phone) { return /^\+888\d{8}$/.test(phone); })));
+          renderPhone(state.phone);
+          phoneForm.hidden = false;
+        }
+        selectedTheme = Object.hasOwn(themes, settings.theme) ? settings.theme : 'fragment';
+        selectedAccent = window.LocalThemeAccent(settings);
+        Object.entries(fields).forEach(function ([key, id]) {
+          document.getElementById(id).value = user[key] ?? '';
+        });
+        Object.entries(toggles).forEach(function ([key, id]) {
+          document.getElementById(id).checked = settings[key] !== false;
+        });
+        renderChoices();
+        submit.disabled = false;
+      }).catch(function () {
+        status.textContent = 'Не удалось загрузить настройки. Обновите страницу.';
+      });
+
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (submit.disabled) return;
+        submit.disabled = true;
+        status.textContent = 'Сохраняем настройки…';
+        var payload = { theme: selectedTheme, accent: selectedAccent };
+        Object.entries(fields).forEach(function ([key, id]) {
+          payload[key] = document.getElementById(id).value;
+        });
+        Object.entries(toggles).forEach(function ([key, id]) {
+          payload[key] = document.getElementById(id).checked;
+        });
+
+        fetch('/api/settings', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (response) { return response.json(); }).then(function (result) {
+          if (!result.ok) throw new Error(result.error || 'Не удалось сохранить настройки.');
+          window.LocalApplyTheme(result.state.settings);
+          window.LocalFragmentRefreshHeader?.(result.state);
+          status.textContent = 'Настройки сохранены.';
+        }).catch(function (error) {
+          status.textContent = error.message || 'Не удалось сохранить настройки.';
+        }).finally(function () {
+          submit.disabled = false;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

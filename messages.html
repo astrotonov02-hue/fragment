@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Чаты — Fragment</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="shortcut icon" href="/img/fragment.ico" type="image/x-icon" />
+  <link href="/css/font-roboto.css?1" rel="stylesheet" type="text/css">
+  <link href="/css/bootstrap.min.css?3" rel="stylesheet">
+  <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
+  <link href="/css/auction.css?114" rel="stylesheet">
+  <link href="/css/fragment-glass.css" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --tg-bg: #111725;
+      --tg-panel: #1b2334;
+      --tg-panel-hover: #254054;
+      --tg-active: #21404b;
+      --tg-input: #131b2b;
+      --tg-border: #2c394e;
+      --tg-accent: #227875;
+      --tg-accent-light: #82e1d3;
+      --tg-msg-in: #202a3d;
+      --tg-msg-out: #2b4066;
+      --tg-muted: #a4b2c8;
+      --tg-text: #eef3fb;
+    }
+    html, body { height: 100%; margin: 0; overflow: hidden; background: var(--tg-bg); }
+    #aj_content { display: flex; flex-direction: column; height: 100dvh; min-height: 0; padding: 0; }
+    .tg-titlebar {
+      display: flex; flex: none; align-items: center; justify-content: space-between;
+      height: 44px; padding: 0 17px; border-bottom: 1px solid var(--tg-border);
+      background: #131b2b; color: var(--tg-muted); font: 500 12px Roboto, sans-serif;
+    }
+    .tg-titlebar a { color: inherit; }
+    .tg-titlebar a:hover { color: var(--tg-accent-light); text-decoration: none; }
+    .tg-brand { display: flex; align-items: center; gap: 8px; }
+    .tg-brand img { width: 20px; height: 20px; filter: invert(1); opacity: .88; }
+    .tg-brand strong { color: var(--tg-text); font-size: 13px; letter-spacing: 0.02em; }
+    .tg-title-actions { display: flex; align-items: center; gap: 12px; }
+    .tg-catalog-link { padding: 6px 0; }
+    .tg-titlebar .tg-profile-link {
+      padding: 6px 12px; border: 1px solid #82e1d35c; border-radius: 8px;
+      background: #193840; color: var(--tg-accent-light); font-weight: 700;
+    }
+    .tg-titlebar .tg-profile-link:hover { background: #28525b; color: #e7fffb; }
+    .tg-app :focus-visible, .tg-titlebar a:focus-visible { outline: 2px solid var(--tg-accent-light); outline-offset: -2px; }
+
+    .tg-app {
+      flex: 1; display: flex; min-height: 0; width: 100%; position: relative; overflow: hidden;
+      background: var(--tg-bg);
+      font-family: Roboto, "Segoe UI", sans-serif;
+      color: var(--tg-text);
+      user-select: none;
+    }
+
+    .tg-left {
+      width: clamp(264px, 29vw, 350px); flex-shrink: 0; background: var(--tg-panel); border-right: 1px solid var(--tg-border);
+      display: flex; flex-direction: column; min-height: 0; min-width: 0;
+    }
+    .tg-side-title { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 4px 17px; }
+    .tg-side-title h1 { margin: 0; color: var(--tg-text); font-size: 20px; font-weight: 700; }
+    .tg-left-head {
+      padding: 8px 14px 4px; display: flex; align-items: center; min-width: 0;
+    }
+    .tg-folders { display: flex; padding: 3px 12px 0; gap: 3px; border-bottom: 1px solid var(--tg-border); }
+    .tg-folder-btn {
+      flex: 1; padding: 10px 4px 8px; border: 0; border-bottom: 2px solid transparent;
+      background: transparent; color: var(--tg-muted); font-size: 12px; white-space: nowrap;
+    }
+    .tg-folder-btn:hover, .tg-folder-btn.active { color: var(--tg-accent-light); }
+    .tg-folder-btn.active { border-bottom-color: var(--tg-accent-light); }
+    .tg-account-bar {
+      display: flex; align-items: center; gap: 6px; padding: 4px 9px;
+      border-top: 1px solid var(--tg-border); background: #1b29475c;
+    }
+    .tg-account {
+      display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 5px;
+      color: var(--tg-text); text-align: left; background: transparent; border: 0; border-radius: 12px;
+    }
+    .tg-account:hover { background: var(--tg-panel-hover); }
+    .tg-account-profile {
+      flex: none; padding: 6px 9px; border: 1px solid #82e1d35c; border-radius: 99px;
+      background: #a7ebed18; color: var(--tg-accent-light); font-size: 12px; text-decoration: none;
+    }
+    .tg-account-profile:hover { color: #e7fffb; background: #a7ebed37; text-decoration: none; }
+    .tg-account #rail-me-btn {
+      display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; flex: none;
+      background: var(--tg-active); color: var(--tg-accent-light); font-weight: 700;
+    }
+    .tg-account-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+    .tg-search-wrap {
+      flex: 1; position: relative; display: flex; align-items: center;
+    }
+    .tg-search-ico {
+      position: absolute; left: 12px; width: 15px; height: 15px; fill: var(--tg-muted); pointer-events: none;
+    }
+    .tg-search {
+      width: 100%; min-width: 0; background: var(--tg-input); border: 1px solid var(--tg-border); border-radius: 8px;
+      color: #fff; padding: 8px 12px 8px 34px; font-size: 13px; outline: none;
+    }
+    .tg-search:focus { border-color: var(--tg-accent); background: #1e2835; }
+    .tg-search::placeholder { color: var(--tg-muted); }
+    .tg-icon-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent;
+      color: var(--tg-muted); display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: background 0.14s, color 0.14s; flex-shrink: 0;
+    }
+    .tg-icon-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .tg-icon-btn.active { color: var(--tg-accent-light); background: rgba(106,178,242,0.12); }
+    .tg-icon-btn svg { width: 19px; height: 19px; fill: currentColor; }
+
+    .tg-chat-list { flex: 1; overflow-y: auto; min-height: 0; padding: 5px 0; }
+    .tg-chat-list-empty { padding: 22px 15px; color: var(--tg-muted); text-align: center; font-size: 13px; }
+    .tg-chat-list::-webkit-scrollbar, .tg-feed::-webkit-scrollbar, .tg-drawer-body::-webkit-scrollbar { width: 5px; }
+    .tg-chat-list::-webkit-scrollbar-thumb, .tg-feed::-webkit-scrollbar-thumb, .tg-drawer-body::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.14); border-radius: 4px;
+    }
+    .tg-chat-row {
+      display: flex; align-items: center; width: 100%; min-height: 65px; gap: 11px; padding: 9px 14px;
+      background: transparent; border: 0; border-left: 3px solid transparent; text-align: left;
+    }
+    .tg-chat-row:hover { background: var(--tg-panel-hover); }
+    .tg-chat-row.active { background: var(--tg-active); border-left-color: var(--tg-accent-light); }
+    .tg-ava {
+      width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; position: relative;
+      display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; color: #fff;
+    }
+    .tg-ava-dot {
+      position: absolute; right: 1px; bottom: 1px; width: 11px; height: 11px; border-radius: 50%;
+      background: #4dcd5e; border: 2px solid var(--tg-panel);
+    }
+    .tg-chat-row.active .tg-ava-dot { border-color: var(--tg-active); }
+    .tg-chat-meta { flex: 1; min-width: 0; }
+    .tg-chat-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .tg-chat-name {
+      font-weight: 600; font-size: 14px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      display: flex; align-items: center; min-width: 0; gap: 5px;
+    }
+    .tg-chat-name > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+    .tg-bot-badge {
+      font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+      background: rgba(106,178,242,0.18); color: var(--tg-accent-light); padding: 1px 4px; border-radius: 4px; flex-shrink: 0;
+    }
+    .tg-chat-row.active .tg-bot-badge { background: rgba(255,255,255,0.22); color: #fff; }
+    .tg-chat-time { font-size: 11px; color: var(--tg-muted); flex-shrink: 0; display: flex; align-items: center; gap: 3px; }
+    .tg-chat-prev {
+      display: block; font-size: 13px; color: var(--tg-muted); white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; margin-top: 4px;
+    }
+    .tg-chat-prev b { color: #d5e2ee; font-weight: 500; }
+    .tg-chat-row.active .tg-chat-prev, .tg-chat-row.active .tg-chat-time, .tg-chat-row.active .tg-chat-prev b { color: rgba(255,255,255,0.88); }
+
+    .tg-right {
+      flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative;
+      background-color: var(--tg-bg);
+      background-image:
+        radial-gradient(ellipse at 86% 76%, #25405466, transparent 63%),
+        radial-gradient(circle, #94b5d51c 1px, transparent 1.4px);
+      background-size: auto, 21px 21px;
+    }
+    .tg-top-bar {
+      height: 60px; flex-shrink: 0; padding: 0 14px; background: var(--tg-panel); border-bottom: 1px solid var(--tg-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .tg-top-peer {
+      display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; padding: 4px;
+      background: transparent; border: 0; border-radius: 8px; text-align: left;
+    }
+    .tg-top-peer:hover { background: #ffffff09; }
+    .tg-back { display: none; font-size: 22px; }
+    .tg-top-peer .tg-ava { width: 38px; height: 38px; font-size: 14px; }
+    .tg-top-title { font-weight: 600; font-size: 15px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tg-top-sub { font-size: 12px; color: var(--tg-accent-light); }
+    .tg-top-actions { display: flex; align-items: center; gap: 6px; }
+    .tg-pill-btn {
+      background: rgba(82,136,193,0.18); color: #e5ebf1; border: 0; border-radius: 8px;
+      padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 5px; transition: background 0.14s;
+    }
+    .tg-pill-btn:hover { background: rgba(82,136,193,0.32); color: #fff; }
+
+    .tg-inchat-search {
+      display: none; padding: 8px 16px; background: #141e27; border-bottom: 1px solid var(--tg-border); gap: 8px; align-items: center;
+    }
+    .tg-inchat-search.open { display: flex; }
+
+    /* Message Feed */
+    .tg-feed {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 18px clamp(14px, 4vw, 52px); display: flex; flex-direction: column;
+      user-select: text;
+    }
+    .tg-feed-inner {
+      width: 100%; max-width: 860px; margin: auto auto 0; flex: none; display: flex; flex-direction: column; gap: 4px;
+    }
+    .tg-date-pill {
+      align-self: center; margin: 10px 0 8px; padding: 3px 12px; border-radius: 14px;
+      background: rgba(23,33,43,0.82); color: #c7d5e2; font-size: 12px; font-weight: 600;
+      backdrop-filter: blur(6px);
+    }
+
+    .tg-msg-row { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
+    .tg-msg-row.out { justify-content: flex-end; }
+    .tg-msg-row.in { justify-content: flex-start; }
+    .tg-msg-row.new-grp { margin-top: 7px; }
+    .tg-msg-row-ava { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; font-size: 12px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; }
+    .tg-msg-row-ava.spacer { visibility: hidden; }
+
+    .tg-msg {
+      max-width: min(78%, 560px); padding: 9px 12px 7px; border-radius: 12px; font-size: 14px; line-height: 1.44;
+      position: relative; word-wrap: break-word; box-shadow: 0 1px 2px rgba(0,0,0,0.22);
+    }
+    .tg-msg.out { background: var(--tg-msg-out); color: #fff; }
+    .tg-msg.in { background: var(--tg-msg-in); color: #fff; }
+    .tg-msg.out.tail { border-bottom-right-radius: 2px; }
+    .tg-msg.in.tail { border-bottom-left-radius: 2px; }
+
+    /* SVG Bubble Tails */
+    .tg-msg-tail {
+      position: absolute; bottom: 0; width: 11px; height: 16px; pointer-events: none;
+    }
+    .tg-msg.out .tg-msg-tail { right: -8px; fill: var(--tg-msg-out); }
+    .tg-msg.in .tg-msg-tail { left: -8px; fill: var(--tg-msg-in); transform: scaleX(-1); }
+
+    /* Big Emoji-only messages (1-3 Apple emojis, no bubble) */
+    .tg-msg.emoji-only {
+      background: transparent !important; box-shadow: none !important; padding: 4px 2px !important;
+    }
+    .tg-msg.emoji-only .tg-msg-tail { display: none; }
+    .tg-msg.emoji-only .tg-msg-foot {
+      background: rgba(14,22,33,0.65); padding: 2px 7px; border-radius: 10px; margin-top: 6px;
+    }
+
+    .tg-msg-sender { font-size: 12.5px; font-weight: 600; color: var(--tg-accent-light); margin-bottom: 2px; }
+    .tg-msg-reply {
+      border-left: 2.5px solid var(--tg-accent-light); padding: 3px 8px; margin-bottom: 5px;
+      background: rgba(255,255,255,0.06); border-radius: 4px; font-size: 12px; color: rgba(255,255,255,0.86);
+    }
+    .tg-msg-foot {
+      display: inline-flex; align-items: center; gap: 4px; float: right; margin: 5px 0 -2px 10px;
+      font-size: 11px; color: rgba(255,255,255,0.58); user-select: none;
+    }
+    .tg-checks { color: #7ec4ff; font-size: 11px; letter-spacing: -2px; margin-right: 2px; }
+
+    .tg-msg-actions {
+      display: none; position: absolute; top: -30px; right: 4px; background: #1e2c3a;
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 3px 6px; gap: 4px;
+      font-size: 11.5px; z-index: 10; box-shadow: 0 6px 20px rgba(0,0,0,0.45); white-space: nowrap;
+    }
+    .tg-msg.in .tg-msg-actions { right: auto; left: 4px; }
+    .tg-msg:hover .tg-msg-actions, .tg-msg:focus-within .tg-msg-actions { display: flex; align-items: center; }
+    .tg-msg-actions button {
+      background: none; border: 0; color: #c7d5e2; cursor: pointer; padding: 2px 5px; border-radius: 6px; font-weight: 500;
+    }
+    .tg-msg-actions button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+    /* Inline Bot Keyboards (Telegram Desktop style) */
+    .tg-ikb { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 240px; }
+    .tg-ikb-row { display: flex; gap: 4px; }
+    .tg-ikb-btn {
+      flex: 1; background: rgba(255,255,255,0.11); border: 0; border-radius: 8px;
+      color: #fff; padding: 8px 12px; font-size: 13px; font-weight: 500; cursor: pointer;
+      position: relative; transition: background 0.12s; text-align: center;
+    }
+    .tg-ikb-btn:hover { background: rgba(255,255,255,0.19); }
+
+    /* Bot NFT Card & Gallery Picker */
+    .tg-bot-card {
+      display: flex; align-items: center; gap: 11px; margin-top: 8px; padding: 8px 10px;
+      background: rgba(0,0,0,0.22); border-radius: 10px; border: 1px solid rgba(255,255,255,0.08);
+    }
+    .tg-bot-card-img {
+      width: 56px; height: 56px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .tg-bot-card-img img { width: 46px; height: 46px; object-fit: contain; }
+    .tg-bot-gallery {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; min-width: 340px;
+    }
+    @media (max-width: 560px) { .tg-bot-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 240px; } }
+    .tg-bot-gal-item {
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+      padding: 7px 5px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px;
+      color: #fff; text-align: center; transition: background 0.12s, transform 0.12s;
+    }
+    .tg-bot-gal-item:hover { background: rgba(106,178,242,0.2); transform: translateY(-1px); }
+    .tg-bot-gal-item img { width: 42px; height: 42px; object-fit: contain; }
+    .tg-bot-gal-item span {
+      font-size: 11px; font-weight: 500; line-height: 1.15; max-width: 100%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* Apple iOS Emoji styling */
+    .ios-em {
+      width: 20px; height: 20px; vertical-align: -4.5px; display: inline-block;
+      object-fit: contain; pointer-events: none; margin: 0 0.5px;
+    }
+    .ios-em-big {
+      width: 44px; height: 44px; vertical-align: middle; display: inline-block;
+      object-fit: contain; margin: 0 2px;
+    }
+
+    /* Composer & Emoji Picker */
+    .tg-reply-bar {
+      display: none; padding: 7px 16px; background: var(--tg-panel); border-top: 1px solid rgba(255,255,255,0.06);
+      align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--tg-accent-light);
+    }
+    .tg-reply-bar-inner { border-left: 2.5px solid var(--tg-accent-light); padding-left: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .tg-emoji-pop {
+      position: absolute; bottom: 70px; right: 12px; width: min(336px, calc(100% - 24px)); background: var(--tg-panel);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 8px 10px 10px;
+      display: none; flex-direction: column; gap: 8px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.6); z-index: 30;
+    }
+    .tg-emoji-pop.open { display: flex; }
+    .tg-em-tabs { display: flex; gap: 4px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px; }
+    .tg-em-tab {
+      flex: 1; background: none; border: 0; color: var(--tg-muted); font-size: 11px; font-weight: 600;
+      padding: 4px 6px; border-radius: 7px; cursor: pointer;
+    }
+    .tg-em-tab.active { background: rgba(106,178,242,0.16); color: var(--tg-accent-light); }
+    .tg-em-grid {
+      display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; max-height: 210px; overflow-y: auto;
+    }
+    .tg-em-pick {
+      background: none; border: 0; border-radius: 8px; padding: 5px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .tg-em-pick:hover { background: rgba(255,255,255,0.1); }
+
+    .tg-compose { padding: 9px 14px; background: var(--tg-panel); border-top: 1px solid var(--tg-border); flex-shrink: 0; }
+    .tg-compose-inner { display: flex; align-items: flex-end; gap: 8px; max-width: 860px; margin: auto; }
+    .tg-compose-field {
+      display: flex; align-items: flex-end; flex: 1; min-width: 0; padding: 0 3px 0 6px; border: 1px solid var(--tg-border);
+      border-radius: 9px; background: var(--tg-input);
+    }
+    .tg-compose-field:focus-within { border-color: var(--tg-accent-light); }
+    .tg-input-box {
+      flex: 1; min-height: 38px; max-height: 120px; overflow-y: auto;
+      background: transparent; border: 0; color: #fff; font-size: 14px; line-height: 1.4;
+      padding: 8px 6px; outline: none; min-width: 0; word-break: break-word; user-select: text;
+    }
+    .tg-app .tg-input-box:focus-visible { outline: none; }
+    .tg-input-box:empty::before {
+      content: attr(data-placeholder); color: var(--tg-muted); pointer-events: none;
+    }
+    .tg-send {
+      width: 40px; height: 40px; border-radius: 9px; border: 0;
+      background: var(--tg-accent-light); color: #12282c; cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; transition: background 0.14s;
+    }
+    .tg-send:hover { background: #b6f3eb; }
+    .tg-send svg { width: 22px; height: 22px; fill: currentColor; }
+
+    /* 4. Collapsible Right Info Drawer */
+    .tg-drawer {
+      width: 0; overflow: hidden; background: var(--tg-panel); border-left: 1px solid var(--tg-border);
+      transition: width 0.18s ease; display: flex; flex-direction: column; flex-shrink: 0;
+    }
+    .tg-drawer.open { width: 296px; }
+    .tg-drawer-head {
+      height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--tg-border); font-weight: 600; font-size: 15px; flex-shrink: 0;
+    }
+    .tg-drawer-body { flex: 1; overflow-y: auto; padding: 18px 16px; width: 296px; }
+    .tg-drawer-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+    .tg-drawer-hero .tg-ava { width: 72px; height: 72px; font-size: 24px; }
+    .tg-drawer-section { padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.07); display: flex; flex-direction: column; gap: 8px; }
+    .tg-drawer-row { display: flex; justify-content: space-between; font-size: 13px; color: #d5e2ee; }
+    .tg-drawer-row span:first-child { color: var(--tg-muted); }
+
+    /* In-app Telegram Modals */
+    .tg-modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.62); z-index: 1000;
+      display: none; align-items: center; justify-content: center;
+    }
+    .tg-modal-backdrop.open { display: flex; }
+    .tg-modal {
+      width: 380px; max-width: 92vw; background: var(--tg-panel); border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+      padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .tg-modal-title { font-size: 16px; font-weight: 600; color: #fff; }
+    .tg-modal-inp {
+      width: 100%; background: var(--tg-input); border: 1.5px solid transparent; border-radius: 10px;
+      color: #fff; padding: 9px 12px; font-size: 14px; outline: none;
+    }
+    .tg-modal-inp:focus { border-color: var(--tg-accent-light); }
+    .tg-modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    .tg-m-btn {
+      border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tg-m-btn.sec { background: transparent; color: var(--tg-accent-light); }
+    .tg-m-btn.sec:hover { background: rgba(106,178,242,0.1); }
+    .tg-m-btn.pri { background: var(--tg-accent); color: #fff; }
+    .tg-m-btn.pri:hover { background: var(--tg-accent-light); }
+    .tg-asset-pick-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+    .tg-asset-pick-item {
+      background: var(--tg-input); border: 0; border-radius: 9px; padding: 9px 12px; color: #fff;
+      text-align: left; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px;
+    }
+    .tg-asset-pick-item:hover { background: #2d3b4d; }
+
+    #btn-send-ton[hidden] { display: none; }
+    @media (max-width: 1000px) {
+      .tg-drawer.open { position: absolute; inset: 0 0 0 auto; z-index: 40; box-shadow: -10px 0 35px #0b101780; }
+    }
+    @media (max-width: 680px) {
+      .tg-app .tg-left, .tg-app .tg-right {
+        position: absolute; inset: 6px; width: auto;
+        transition: transform 280ms cubic-bezier(.22,.7,.25,1), opacity 240ms ease,
+          visibility 0s linear 280ms;
+      }
+      .tg-app .tg-left, .tg-app.chat-open .tg-right {
+        visibility: visible; transform: translateX(0); opacity: 1; transition-delay: 0s;
+      }
+      .tg-app .tg-right { visibility: hidden; transform: translateX(calc(100% + 12px)); opacity: 0; }
+      .tg-app.chat-open .tg-left { visibility: hidden; transform: translateX(-18%); opacity: 0; transition-delay: 0s, 0s, 280ms; }
+      .tg-back { display: flex; }
+      .tg-top-bar { gap: 4px; padding: 0 7px; }
+      .tg-top-actions { gap: 2px; }
+      .tg-msg { max-width: 85%; }
+      .tg-ikb { min-width: 0; }
+      .tg-ikb-row { flex-wrap: wrap; }
+      #btn-send-ton { display: none; }
+      .tg-drawer.open { width: min(296px, 100%); }
+      .tg-drawer-body { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tg-app *, .tg-app *::before, .tg-app *::after { transition: none; }
+    }
+    .fragment-glass {
+      --tg-panel: #202b42bc;
+      --tg-panel-hover: #c1e1ff22;
+      --tg-input: #101a2b70;
+      --tg-border: var(--glass-edge);
+      --tg-muted: var(--glass-muted);
+      --tg-accent-light: var(--glass-accent);
+    }
+    .tg-titlebar { background: #19253bb0; backdrop-filter: blur(20px) saturate(140%); }
+    .tg-titlebar .tg-profile-link { background: #a7ebed22; border-radius: 999px; }
+    .tg-app { gap: 12px; padding: 12px; background: transparent; }
+    .tg-left, .tg-right { border-radius: 24px; overflow: hidden; }
+    .tg-left { width: clamp(264px, 28vw, 350px); }
+    .tg-side-title h1 { font: 700 23px/1.1 ProductSans, Roboto, sans-serif; }
+    .tg-search, .tg-compose-field { border-radius: 14px; }
+    .tg-search:focus { background: #17233c95; }
+    .tg-chat-list { padding: 8px; }
+    .tg-chat-row { min-height: 65px; padding: 9px 10px; border: 1px solid transparent; border-radius: 15px; }
+    .tg-chat-row.active {
+      background: linear-gradient(118deg, #a7ebed37, #b5c5fd18);
+      border-color: #bfefee51; box-shadow: inset 0 1px #eaffff26;
+    }
+    .tg-chat-row.active .tg-ava-dot { border-color: #526882; }
+    .fragment-glass .tg-right {
+      background: radial-gradient(ellipse at 97% 88%, color-mix(in srgb, var(--local-theme-light, #508c9b) 42%, transparent), transparent 62%),
+        radial-gradient(ellipse at 76% 7%, color-mix(in srgb, var(--local-theme-glow, #9771af) 44%, transparent), transparent 50%), #17203465;
+    }
+    .tg-top-bar, .tg-inchat-search, .tg-reply-bar { background: #26355274; backdrop-filter: blur(16px); }
+    .tg-feed { padding-inline: clamp(14px, 3vw, 46px); }
+    .tg-feed-inner, .tg-compose-inner { max-width: 1080px; }
+    .tg-msg {
+      border: 1px solid #d7edff2e; border-radius: 17px;
+      box-shadow: inset 0 1px #ecf8ff20, 0 6px 16px #0f172b33;
+    }
+    .tg-msg.in { background: linear-gradient(145deg, #9fb3d324, #6679a117), #26344c94; }
+    .tg-msg.out { background: linear-gradient(145deg, #a6cfff42, #9adfe52c), #253e5ab0; }
+    .tg-msg.out.tail { border-bottom-right-radius: 7px; }
+    .tg-msg.in.tail { border-bottom-left-radius: 7px; }
+    .tg-msg-tail { display: none; }
+    .tg-msg-actions, .tg-emoji-pop, .tg-modal {
+      background: #263650ee; border-color: var(--glass-edge); backdrop-filter: blur(18px);
+    }
+    .tg-msg.emoji-only { border-color: transparent; }
+    .tg-ikb-btn { background: var(--glass-element); border: 1px solid #cfe7ff20; }
+    .tg-ikb-btn:hover { background: #a4d5e549; }
+    .tg-compose {
+      margin: 0 9px 9px; padding: 7px; border: 1px solid var(--glass-edge); border-radius: 18px;
+      background: #26355299; box-shadow: inset 0 1px #eef9ff26; backdrop-filter: blur(14px);
+    }
+    .tg-compose-field { background: #14213a79; }
+    .tg-send { border-radius: 13px; }
+    .tg-drawer { border: 0; border-radius: 22px; background: #273951ee; }
+    .tg-drawer.open { border: 1px solid var(--glass-edge); }
+    @media (max-width: 680px) {
+      .tg-app { gap: 0; padding: 6px; }
+      .tg-left, .tg-right { border-radius: 18px; }
+      .tg-compose { margin: 0 5px 5px; }
+    }
+    @media (max-width: 680px) and (prefers-reduced-motion: reduce) {
+      .tg-app .tg-left, .tg-app .tg-right { transition: none; }
+    }
+  </style>
+</head>
+<body class="emoji_image fragment-glass">
+  <div id="aj_content">
+    <header class="tg-titlebar">
+      <a class="tg-brand" href="/"><img src="/img/fragment_icon.svg" alt=""><strong>Fragment</strong></a>
+      <nav class="tg-title-actions" aria-label="Разделы Fragment">
+        <a class="tg-catalog-link" href="/">Каталог</a>
+        <a class="tg-catalog-link" href="/wallet">Кошелёк</a>
+        <a class="tg-profile-link" href="/my/assets">Профиль</a>
+      </nav>
+    </header>
+
+    <main class="tg-app" id="tg-app">
+      <aside class="tg-left glass-surface" aria-labelledby="tg-list-title">
+        <div class="tg-side-title">
+          <h1 id="tg-list-title">Чаты</h1>
+          <button type="button" id="btn-new-chat" class="tg-icon-btn" title="Новый чат" aria-label="Новый чат">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+          </button>
+        </div>
+        <div class="tg-left-head">
+          <div class="tg-search-wrap">
+            <svg class="tg-search-ico" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input type="search" id="chat-search" class="tg-search" placeholder="Поиск чатов" aria-label="Поиск чатов">
+          </div>
+        </div>
+        <nav class="tg-folders" aria-label="Папки чатов">
+          <button type="button" class="tg-folder-btn active" data-f="all" aria-pressed="true">Все</button>
+          <button type="button" class="tg-folder-btn" data-f="dm" aria-pressed="false">Личные</button>
+          <button type="button" class="tg-folder-btn" data-f="group" aria-pressed="false">Группы</button>
+          <button type="button" class="tg-folder-btn" data-f="bot" aria-pressed="false">Боты</button>
+        </nav>
+        <div class="tg-chat-list" id="chat-list"><div class="tg-chat-list-empty">Загружаем чаты…</div></div>
+        <div class="tg-account-bar">
+          <button type="button" class="tg-account" id="btn-switch-acc" title="Сменить аккаунт">
+            <span id="rail-me-btn" aria-hidden="true">DJ</span>
+            <span class="tg-account-name" id="tg-account-name">@dj</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <a class="tg-account-profile" href="/my/assets">Профиль</a>
+        </div>
+      </aside>
+
+      <!-- 3. Active Chat -->
+      <section class="tg-right glass-surface" aria-labelledby="pane-title">
+        <div class="tg-top-bar">
+          <button type="button" class="tg-icon-btn tg-back" id="tg-back" aria-label="Назад к списку чатов">←</button>
+          <button type="button" class="tg-top-peer" id="top-peer-trigger" aria-controls="tg-drawer" aria-expanded="false">
+            <span class="tg-ava" id="pane-ava" aria-hidden="true"></span>
+            <span style="display:grid;min-width:0;">
+              <span class="tg-top-title" id="pane-title">Переписка</span>
+              <span class="tg-top-sub" id="pane-sub"></span>
+            </span>
+          </button>
+          <div class="tg-top-actions">
+            <button type="button" id="btn-send-ton" class="tg-pill-btn" hidden>Перевести TON</button>
+            <button type="button" id="btn-inchat-search" class="tg-icon-btn" title="Поиск по сообщениям" aria-label="Поиск по сообщениям">
+              <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            </button>
+            <button type="button" id="btn-toggle-drawer" class="tg-icon-btn" title="Информация о чате" aria-label="Информация о чате" aria-controls="tg-drawer" aria-expanded="false">
+              <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="tg-inchat-search" id="inchat-search-bar">
+          <input type="search" id="msg-filter-input" class="tg-search" placeholder="Поиск сообщений в этом чате...">
+          <button type="button" id="inchat-search-close" class="tg-icon-btn" aria-label="Закрыть поиск">✕</button>
+        </div>
+
+        <div class="tg-feed" id="tg-feed">
+          <div class="tg-feed-inner" id="tg-feed-inner"></div>
+        </div>
+
+        <div class="tg-emoji-pop" id="emoji-pop">
+          <div class="tg-em-tabs" id="em-tabs">
+            <button type="button" class="tg-em-tab active" data-cat="faces">Смайлы</button>
+            <button type="button" class="tg-em-tab" data-cat="gestures">Жесты</button>
+            <button type="button" class="tg-em-tab" data-cat="crypto">NFT &amp; TON</button>
+            <button type="button" class="tg-em-tab" data-cat="symbols">Символы</button>
+          </div>
+          <div class="tg-em-grid" id="em-grid"></div>
+        </div>
+
+        <div class="tg-reply-bar" id="reply-bar">
+          <div class="tg-reply-bar-inner" id="reply-preview"></div>
+          <button type="button" id="reply-cancel" class="tg-icon-btn" style="width:28px;height:28px;">✕</button>
+        </div>
+
+        <div class="tg-compose"><div class="tg-compose-inner">
+          <button type="button" id="btn-share-asset" class="tg-icon-btn" title="Поделиться активом" aria-label="Поделиться активом">
+            <svg viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg>
+          </button>
+          <div class="tg-compose-field">
+          <div id="msg-input" class="tg-input-box" contenteditable="true" role="textbox" aria-multiline="true"
+            aria-label="Сообщение" data-placeholder="Написать сообщение…"></div>
+          <button type="button" id="btn-emoji-toggle" class="tg-icon-btn" title="Эмодзи" aria-label="Эмодзи">
+            <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>
+          </button>
+          </div>
+          <button type="button" id="btn-send-msg" class="tg-send" title="Отправить (Enter)" aria-label="Отправить сообщение">
+            <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+          </button>
+        </div></div>
+      </section>
+
+      <!-- 4. Info Drawer -->
+      <aside class="tg-drawer" id="tg-drawer">
+        <div class="tg-drawer-head">
+          <span>Информация</span>
+          <button type="button" id="drawer-close" class="tg-icon-btn" aria-label="Закрыть информацию о чате">✕</button>
+        </div>
+        <div class="tg-drawer-body" id="drawer-body"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- In-app Telegram Modal -->
+  <div class="tg-modal-backdrop" id="tg-modal-bg">
+    <div class="tg-modal" id="tg-modal-box"></div>
+  </div>
+
+  <script src="/js/jquery.min.js?1"></script>
+  <script src="/js/bootstrap.min.js"></script>
+  <script src="/js/local-clone.js"></script>
+  <script>
+    (function () {
+      var myUser = localStorage.getItem('tg_messenger_me') || '@dj';
+      var activeChatId = 'dealer_bot';
+      var folderFilter = 'all';
+      var dataCache = null;
+      var replyToText = null;
+      var searchQ = '';
+      var msgFilterQ = '';
+
+      var AVA_PALETTES = [
+        'linear-gradient(135deg,#ff845e,#d45246)',
+        'linear-gradient(135deg,#febb5b,#f68136)',
+        'linear-gradient(135deg,#b694f9,#6c61df)',
+        'linear-gradient(135deg,#9ad164,#46ba43)',
+        'linear-gradient(135deg,#5bcbe3,#359ad4)',
+        'linear-gradient(135deg,#5ca8f6,#3673d6)',
+        'linear-gradient(135deg,#ff7aa8,#d9487b)'
+      ];
+      function avaGradient(key) {
+        var s = String(key || 'A'), h = 0;
+        for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return AVA_PALETTES[h % AVA_PALETTES.length];
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      // Universal Unicode -> Apple iOS Emoji PNG converter
+      var segmenter = (typeof Intl !== 'undefined' && Intl.Segmenter)
+        ? new Intl.Segmenter('en', { granularity: 'grapheme' })
+        : null;
+      var emojiTestRe = /\p{Extended_Pictographic}/u;
+
+      function splitGraphemes(str) {
+        if (segmenter) {
+          var out = [];
+          for (var it of segmenter.segment(str)) out.push(it.segment);
+          return out;
+        }
+        return Array.from(str);
+      }
+
+      function graphemeToCode(g) {
+        var cps = [];
+        for (var ch of g) {
+          var cp = ch.codePointAt(0);
+          if (cp !== undefined) cps.push(cp.toString(16));
+        }
+        return cps.join('-');
+      }
+
+      function appleImgHtml(g, cls) {
+        var code = graphemeToCode(g);
+        return '<img class="' + (cls || 'ios-em') + '" src="/api/apple-emoji/' + code + '.png" alt="' + esc(g) + '" loading="lazy" onerror="this.replaceWith(document.createTextNode(this.alt))">';
+      }
+
+      function isEmojiOnlyMessage(text) {
+        var trimmed = String(text || '').trim();
+        if (!trimmed) return false;
+        var segs = splitGraphemes(trimmed).filter(function (s) { return s.trim().length > 0; });
+        if (!segs.length || segs.length > 3) return false;
+        return segs.every(function (s) { return emojiTestRe.test(s); });
+      }
+
+      function renderAppleEmojis(text, big) {
+        var str = String(text == null ? '' : text);
+        var segs = splitGraphemes(str);
+        var cls = big ? 'ios-em-big' : 'ios-em';
+        return segs.map(function (g) {
+          if (emojiTestRe.test(g)) return appleImgHtml(g, cls);
+          return esc(g);
+        }).join('');
+      }
+
+      function notify(msg) {
+        if (window.LocalFragmentToast) window.LocalFragmentToast(msg);
+      }
+
+      // Modal helper (replaces alert/prompt/confirm)
+      var modalBg = document.getElementById('tg-modal-bg');
+      var modalBox = document.getElementById('tg-modal-box');
+      function closeModal() { modalBg.classList.remove('open'); modalBox.innerHTML = ''; }
+      modalBg.addEventListener('click', function (e) { if (e.target === modalBg) closeModal(); });
+
+      function showModal(html, onBind) {
+        modalBox.innerHTML = html;
+        modalBg.classList.add('open');
+        if (onBind) onBind(modalBox, closeModal);
+      }
+
+      // Apple iOS Emoji Picker with categories
+      var EMOJI_CATS = {
+        faces: ['😂','😍','😎','😭','🥰','😘','🤔','😤','🤯','🥳','🥺','😏','🤝','🫡','🫠','💀','🤡','👻','🤑','😴','🥶','🥵','😈','🤭'],
+        gestures: ['👍','👎','❤️','🔥','🖤','💔','💯','👏','🙌','🙏','✌️','🤞','🫶','💪','👀','🧠','👑','✨','🎉','🎊','🚀','⚡','🏆','🎯'],
+        crypto: ['💎','🎁','💸','💰','🪙','📈','📉','🏦','💳','📱','🤖','🛸','🌟','⭐','🔮','🎲','🎰','🃏','🛡️','🔑','💼','📊','🧾','🌐'],
+        symbols: ['✅','❌','⚠️','❓','❗','💬','🔔','🔒','🔓','♻️','➕','➖','➡️','⬅️','⬆️','⬇️','🔴','🟢','🔵','🟡','🟣','⚫','⚪','🟠']
+      };
+      var activeEmCat = 'faces';
+      var pop = document.getElementById('emoji-pop');
+      var emGrid = document.getElementById('em-grid');
+
+      function renderEmojiGrid() {
+        var list = EMOJI_CATS[activeEmCat] || EMOJI_CATS.faces;
+        emGrid.innerHTML = list.map(function (em) {
+          return '<button type="button" class="tg-em-pick" data-em="' + em + '">' + appleImgHtml(em, 'ios-em') + '</button>';
+        }).join('');
+      }
+      renderEmojiGrid();
+
+      document.getElementById('em-tabs').addEventListener('click', function (e) {
+        var b = e.target.closest('.tg-em-tab');
+        if (!b) return;
+        document.querySelectorAll('.tg-em-tab').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+        activeEmCat = b.getAttribute('data-cat');
+        renderEmojiGrid();
+      });
+
+      document.getElementById('btn-emoji-toggle').addEventListener('click', function (e) {
+        e.stopPropagation();
+        pop.classList.toggle('open');
+      });
+
+      function getInputPlainText() {
+        var box = document.getElementById('msg-input');
+        var clone = box.cloneNode(true);
+        clone.querySelectorAll('img[alt]').forEach(function (img) {
+          img.replaceWith(document.createTextNode(img.getAttribute('alt')));
+        });
+        return clone.innerText.replace(/\u00a0/g, ' ');
+      }
+
+      function insertEmojiToInput(em) {
+        var box = document.getElementById('msg-input');
+        box.focus();
+        var sel = window.getSelection();
+        var frag = document.createRange().createContextualFragment(appleImgHtml(em, 'ios-em'));
+        if (sel && sel.rangeCount && box.contains(sel.anchorNode)) {
+          var range = sel.getRangeAt(0);
+          range.deleteContents();
+          var lastNode = frag.lastChild;
+          range.insertNode(frag);
+          if (lastNode) {
+            range.setStartAfter(lastNode);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+        } else {
+          box.appendChild(frag);
+        }
+      }
+
+      pop.addEventListener('click', function (e) {
+        var b = e.target.closest('.tg-em-pick');
+        if (!b) return;
+        insertEmojiToInput(b.getAttribute('data-em'));
+      });
+
+      document.addEventListener('click', function (e) {
+        if (!e.target.closest('#emoji-pop') && !e.target.closest('#btn-emoji-toggle')) pop.classList.remove('open');
+      });
+
+      function chatDisplayTitle(c) {
+        if (c.type === 'dm') {
+          return (c.members || []).find(function (m) { return m.toLowerCase() !== myUser.toLowerCase(); }) || c.title;
+        }
+        return c.title;
+      }
+
+      function renderDrawer(cur) {
+        var body = document.getElementById('drawer-body');
+        if (!cur || !body) return;
+        var title = chatDisplayTitle(cur);
+        var msgs = cur.messages || [];
+        var avaTxt = cur.avatar || title.replace(/^@/, '').slice(0, 2).toUpperCase();
+        var sub = cur.type === 'bot' ? 'Бот' : (cur.type === 'group' ? ((cur.members || []).length + ' участников') : 'в сети');
+        body.innerHTML =
+          '<div class="tg-drawer-hero">' +
+            '<div class="tg-ava" style="background:' + avaGradient(title) + ';">' + renderAppleEmojis(avaTxt) + '</div>' +
+            '<div style="font-size:16px;font-weight:700;color:#fff;">' + esc(title) + '</div>' +
+            '<div style="font-size:12.5px;color:var(--tg-accent-light);">' + esc(sub) + '</div>' +
+          '</div>' +
+          '<div class="tg-drawer-section">' +
+            (cur.username ? '<div class="tg-drawer-row"><span>Юзернейм</span><span>' + esc(cur.username) + '</span></div>' : '') +
+            '<div class="tg-drawer-row"><span>Сообщений</span><span>' + msgs.length + '</span></div>' +
+            '<div class="tg-drawer-row"><span>Ваш аккаунт</span><span>' + esc(myUser) + '</span></div>' +
+          '</div>' +
+          '<div class="tg-drawer-section">' +
+            (cur.type === 'dm' ? '<button type="button" class="tg-pill-btn" style="justify-content:center;" id="dr-send-ton">Перевести TON</button>' : '') +
+            '<button type="button" class="tg-pill-btn" style="justify-content:center;" id="dr-share-asset">Поделиться активом</button>' +
+            '<button type="button" class="tg-pill-btn" style="justify-content:center;background:rgba(235,87,87,0.16);color:#ff9a9a;" id="dr-clear-chat">Очистить историю</button>' +
+          '</div>';
+        var transfer = document.getElementById('dr-send-ton');
+        if (transfer) transfer.onclick = function () { document.getElementById('btn-send-ton').click(); };
+        document.getElementById('dr-share-asset').onclick = function () { document.getElementById('btn-share-asset').click(); };
+        document.getElementById('dr-clear-chat').onclick = openClearChatModal;
+      }
+
+      var TAIL_SVG = '<svg class="tg-msg-tail" viewBox="0 0 11 16"><path d="M0 16h11C5 16 2 10 2 0v13.5C2 15 1 16 0 16z"/></svg>';
+
+      function render() {
+        if (!dataCache) return;
+        document.getElementById('rail-me-btn').textContent = myUser.replace(/^@/, '').slice(0, 2).toUpperCase();
+        document.getElementById('tg-account-name').textContent = myUser;
+
+        var allChats = dataCache.chats || [];
+        var cur = allChats.find(function (c) { return c.id === activeChatId; }) || allChats[0];
+        if (cur) activeChatId = cur.id;
+
+        var chats = allChats.filter(function (c) {
+          var matchFolder = folderFilter === 'all' || c.type === folderFilter;
+          var title = chatDisplayTitle(c);
+          var matchSearch = (title + ' ' + (c.username || '')).toLowerCase().includes(searchQ);
+          return matchFolder && matchSearch;
+        });
+
+        var chatList = document.getElementById('chat-list');
+        var focusedRow = chatList.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+        chatList.innerHTML = chats.map(function (c) {
+          var msgs = c.messages || [];
+          var last = msgs.length ? msgs[msgs.length - 1] : null;
+          var title = chatDisplayTitle(c);
+          var avaTxt = c.avatar || title.replace(/^@/, '').slice(0, 2).toUpperCase();
+          var isLastOut = last && (last.from || '').toLowerCase() === myUser.toLowerCase();
+          var prevHtml = last
+            ? '<b>' + esc(isLastOut ? 'Вы' : (last.from_name || last.from)) + ':</b> ' + renderAppleEmojis(last.text)
+            : 'Нет сообщений';
+          var active = c.id === activeChatId;
+          return '<button type="button" class="tg-chat-row' + (active ? ' active' : '') + '" data-id="' + esc(c.id) +
+            '" aria-current="' + active + '">' +
+            '<span class="tg-ava" aria-hidden="true" style="background:' + avaGradient(title) + ';">' +
+              renderAppleEmojis(avaTxt) +
+              (c.type === 'dm' && c.status === 'online' ? '<span class="tg-ava-dot"></span>' : '') +
+            '</span>' +
+            '<span class="tg-chat-meta">' +
+              '<span class="tg-chat-top">' +
+                '<span class="tg-chat-name"><span>' + esc(title) + '</span>' +
+                  (c.type === 'bot' ? '<span class="tg-bot-badge">бот</span>' : '') + '</span>' +
+                '<span class="tg-chat-time">' + (isLastOut ? '<span class="tg-checks" aria-label="Отправлено">✓</span>' : '') + esc(last ? last.time : '') + '</span>' +
+              '</span>' +
+              '<span class="tg-chat-prev">' + prevHtml + '</span>' +
+            '</span>' +
+          '</button>';
+        }).join('') || '<div class="tg-chat-list-empty">' + (searchQ ? 'Чаты не найдены' : 'В этой папке пока нет чатов') + '</div>';
+        if (focusedRow) chatList.querySelector('[data-id="' + CSS.escape(focusedRow) + '"]')?.focus({ preventScroll: true });
+
+        if (!cur) return;
+        var curTitle = chatDisplayTitle(cur);
+        var curAvaTxt = cur.avatar || curTitle.replace(/^@/, '').slice(0, 2).toUpperCase();
+        var paneAva = document.getElementById('pane-ava');
+        paneAva.style.background = avaGradient(curTitle);
+        paneAva.innerHTML = renderAppleEmojis(curAvaTxt);
+        document.getElementById('pane-title').textContent = curTitle;
+        document.getElementById('pane-sub').textContent = cur.type === 'bot' ? 'Бот' : (cur.type === 'group' ? ((cur.members || []).length + ' участников') : 'Личный чат');
+        document.getElementById('btn-send-ton').hidden = cur.type !== 'dm';
+
+        var msgs = (cur.messages || []).filter(function (m) {
+          return !msgFilterQ || (m.text || '').toLowerCase().indexOf(msgFilterQ) !== -1;
+        });
+
+        var feed = document.getElementById('tg-feed');
+        var inner = document.getElementById('tg-feed-inner');
+        var nearBottom = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 70;
+
+        var html = msgs.length ? '' : '<div class="tg-date-pill">' + (msgFilterQ ? 'Сообщения не найдены' : 'Сообщений пока нет') + '</div>';
+        for (var i = 0; i < msgs.length; i++) {
+          var m = msgs[i];
+          var prev = i > 0 ? msgs[i - 1] : null;
+          var next = i + 1 < msgs.length ? msgs[i + 1] : null;
+          var isMe = (m.from || '').toLowerCase() === myUser.toLowerCase();
+          var samePrev = prev && (prev.from || '').toLowerCase() === (m.from || '').toLowerCase();
+          var sameNext = next && (next.from || '').toLowerCase() === (m.from || '').toLowerCase();
+          var isTail = !sameNext;
+          var bigEmoji = isEmojiOnlyMessage(m.text) && !(m.buttons && m.buttons.length) && !m.reply_to;
+
+          var cardHtml = '';
+          if (m.card && m.card.thumb) {
+            cardHtml = '<div class="tg-bot-card">' +
+              '<div class="tg-bot-card-img" style="background:' + esc(m.card.backdrop_bg || 'rgba(255,255,255,0.08)') + ';"><img src="' + esc(m.card.thumb) + '" alt=""></div>' +
+              '<div style="min-width:0;">' +
+                '<div style="font-weight:700;font-size:13px;color:#fff;">' + esc(m.card.title || '') + '</div>' +
+                '<div style="font-size:12px;color:var(--tg-accent-light);">' + esc(m.card.subtitle || '') + '</div>' +
+              '</div>' +
+            '</div>';
+          }
+
+          var galleryHtml = '';
+          if (m.gallery && m.gallery.length) {
+            galleryHtml = '<div class="tg-bot-gallery">' + m.gallery.map(function (it) {
+              return '<button type="button" class="tg-bot-gal-item js-bot-btn" data-act="offer_gift" data-slug="' + esc(it.slug) + '">' +
+                '<img src="' + esc(it.thumb) + '" alt="' + esc(it.title) + '" loading="lazy">' +
+                '<span>' + esc(it.title) + '</span>' +
+              '</button>';
+            }).join('') + '</div>';
+          }
+
+          var btnsHtml = '';
+          if (m.buttons && m.buttons.length) {
+            btnsHtml = '<div class="tg-ikb">' + m.buttons.map(function (row) {
+              return '<div class="tg-ikb-row">' + row.map(function (b) {
+                return '<button type="button" class="tg-ikb-btn js-bot-btn" data-act="' + esc(b.action) + '" data-oid="' + esc(b.offer_id || '') + '" data-bkt="' + esc(b.bucket || '') + '" data-idx="' + esc(b.idx != null ? b.idx : '') + '" data-prc="' + esc(b.price != null ? b.price : '') + '" data-slug="' + esc(b.slug || '') + '" data-page="' + esc(b.page != null ? b.page : '') + '" data-rnd="' + esc(b.random_nft ? '1' : '') + '">' + renderAppleEmojis(b.text) + '</button>';
+              }).join('') + '</div>';
+            }).join('') + '</div>';
+          }
+
+          var rxHtml = '';
+          if (m.reactions) {
+            rxHtml = '<div style="display:flex;gap:4px;margin-top:5px;flex-wrap:wrap;">' + Object.keys(m.reactions).map(function (em) {
+              return '<span class="js-react" data-mid="' + esc(m.id) + '" data-em="' + esc(em) + '" style="background:rgba(255,255,255,0.13);border-radius:12px;padding:2px 7px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;">' + renderAppleEmojis(em) + ' ' + m.reactions[em].length + '</span>';
+            }).join('') + '</div>';
+          }
+
+          var senderAvaHtml = '';
+          if (!isMe && cur.type !== 'dm') {
+            var sName = m.from_name || m.from || '?';
+            senderAvaHtml = '<div class="tg-msg-row-ava ' + (isTail ? '' : 'spacer') + '" style="background:' + avaGradient(sName) + ';">' + esc(sName.slice(0, 2).toUpperCase()) + '</div>';
+          }
+
+          html += '<div class="tg-msg-row ' + (isMe ? 'out' : 'in') + (samePrev ? '' : ' new-grp') + '">' +
+            senderAvaHtml +
+            '<div class="tg-msg ' + (isMe ? 'out' : 'in') + (isTail ? ' tail' : '') + (bigEmoji ? ' emoji-only' : '') + '" tabindex="0" data-mid="' + esc(m.id) + '">' +
+              (isTail ? TAIL_SVG : '') +
+              '<div class="tg-msg-actions">' +
+                '<button type="button" class="js-react" data-mid="' + esc(m.id) + '" data-em="❤️">' + appleImgHtml('❤️', 'ios-em') + '</button>' +
+                '<button type="button" class="js-react" data-mid="' + esc(m.id) + '" data-em="🔥">' + appleImgHtml('🔥', 'ios-em') + '</button>' +
+                '<button type="button" class="js-react" data-mid="' + esc(m.id) + '" data-em="👍">' + appleImgHtml('👍', 'ios-em') + '</button>' +
+                '<button type="button" class="js-react" data-mid="' + esc(m.id) + '" data-em="😂">' + appleImgHtml('😂', 'ios-em') + '</button>' +
+                '<button type="button" class="js-reply" data-txt="' + esc((m.from_name || m.from) + ': ' + m.text) + '">Ответить</button>' +
+                (isMe ? '<button type="button" class="js-edit" data-mid="' + esc(m.id) + '" data-txt="' + esc(m.text) + '">Изм.</button>' : '') +
+                (isMe ? '<button type="button" class="js-del" data-mid="' + esc(m.id) + '">Удал.</button>' : '') +
+              '</div>' +
+              (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender">' + esc(m.from_name || m.from) + '</div>' : '') +
+              (m.reply_to ? '<div class="tg-msg-reply">' + renderAppleEmojis(m.reply_to) + '</div>' : '') +
+              '<span style="white-space:pre-line;">' + renderAppleEmojis(m.text, bigEmoji) + '</span>' +
+              cardHtml + galleryHtml + btnsHtml + rxHtml +
+              '<span class="tg-msg-foot">' + (m.edited ? 'ред. ' : '') + esc(m.time) + (isMe ? ' <span class="tg-checks" aria-label="Отправлено">✓</span>' : '') + '</span>' +
+            '</div>' +
+          '</div>';
+        }
+        if (inner.innerHTML !== html) inner.innerHTML = html;
+
+        if (nearBottom || !feed.dataset.init) {
+          feed.scrollTop = feed.scrollHeight;
+          feed.dataset.init = '1';
+        }
+        if (document.getElementById('tg-drawer').classList.contains('open')) renderDrawer(cur);
+      }
+
+      function poll() {
+        var user = myUser;
+        fetch('/api/messenger?me=' + encodeURIComponent(myUser))
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (user !== myUser || !res.ok || JSON.stringify(res) === JSON.stringify(dataCache)) return;
+            dataCache = res;
+            render();
+          }).catch(function () {
+            if (!dataCache) document.getElementById('chat-list').textContent = 'Не удалось загрузить чаты. Повторяем подключение…';
+          });
+      }
+
+      function sendText(txt) {
+        if (!txt || !txt.trim()) return;
+        fetch('/api/messenger', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'send', me: myUser, chat_id: activeChatId, text: txt.trim(), reply_to: replyToText })
+        }).then(function () {
+          replyToText = null;
+          document.getElementById('reply-bar').style.display = 'none';
+          poll();
+          setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80);
+        });
+      }
+
+      function submitComposer() {
+        var txt = getInputPlainText();
+        if (!txt.trim()) return;
+        document.getElementById('msg-input').innerHTML = '';
+        sendText(txt);
+      }
+
+      document.getElementById('btn-send-msg').addEventListener('click', submitComposer);
+      document.getElementById('msg-input').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          submitComposer();
+        }
+      });
+
+      var mobileChats = window.matchMedia('(max-width: 680px)');
+      var chatApp = document.getElementById('tg-app');
+      var chatSidebar = chatApp.querySelector('.tg-left');
+      var chatPane = chatApp.querySelector('.tg-right');
+      function syncChatPanels() {
+        var chatOpen = chatApp.classList.contains('chat-open');
+        chatSidebar.inert = mobileChats.matches && chatOpen;
+        chatPane.inert = mobileChats.matches && !chatOpen;
+      }
+      syncChatPanels();
+      mobileChats.addEventListener('change', syncChatPanels);
+
+      document.getElementById('chat-list').addEventListener('click', function (e) {
+        var row = e.target.closest('.tg-chat-row');
+        if (!row) return;
+        var changed = activeChatId !== row.dataset.id;
+        activeChatId = row.getAttribute('data-id');
+        document.getElementById('tg-feed').dataset.init = '';
+        chatApp.classList.add('chat-open');
+        syncChatPanels();
+        render();
+        if (mobileChats.matches) document.getElementById('tg-back').focus({ preventScroll: true });
+        else if (changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          document.getElementById('tg-feed-inner').animate(
+            [{ opacity: 0.65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }],
+            { duration: 180, easing: 'ease-out' }
+          );
+        }
+      });
+
+      document.getElementById('tg-back').addEventListener('click', function () {
+        setDrawer(false);
+        chatApp.classList.remove('chat-open');
+        syncChatPanels();
+        document.querySelector('.tg-chat-row.active')?.focus({ preventScroll: true });
+      });
+
+      document.querySelectorAll('.tg-folder-btn[data-f]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          document.querySelectorAll('.tg-folder-btn[data-f]').forEach(function (x) {
+            x.classList.toggle('active', x === b);
+            x.setAttribute('aria-pressed', x === b);
+          });
+          folderFilter = b.getAttribute('data-f');
+          render();
+        });
+      });
+
+      document.getElementById('chat-search').addEventListener('input', function (e) {
+        searchQ = e.target.value.trim().toLowerCase();
+        render();
+      });
+
+      document.getElementById('btn-inchat-search').addEventListener('click', function () {
+        var bar = document.getElementById('inchat-search-bar');
+        bar.classList.toggle('open');
+        if (bar.classList.contains('open')) document.getElementById('msg-filter-input').focus();
+        else { msgFilterQ = ''; document.getElementById('msg-filter-input').value = ''; render(); }
+      });
+      document.getElementById('inchat-search-close').addEventListener('click', function () {
+        document.getElementById('inchat-search-bar').classList.remove('open');
+        msgFilterQ = ''; document.getElementById('msg-filter-input').value = ''; render();
+      });
+      document.getElementById('msg-filter-input').addEventListener('input', function (e) {
+        msgFilterQ = e.target.value.trim().toLowerCase();
+        render();
+      });
+
+      function setDrawer(open) {
+        var dr = document.getElementById('tg-drawer');
+        dr.classList.toggle('open', open);
+        dr.inert = !open;
+        document.getElementById('btn-toggle-drawer').classList.toggle('active', open);
+        document.getElementById('btn-toggle-drawer').setAttribute('aria-expanded', open);
+        document.getElementById('top-peer-trigger').setAttribute('aria-expanded', open);
+        if (open && dataCache) {
+          var cur = (dataCache.chats || []).find(function (c) { return c.id === activeChatId; });
+          if (cur) renderDrawer(cur);
+        }
+      }
+      function toggleDrawer() { setDrawer(!document.getElementById('tg-drawer').classList.contains('open')); }
+      setDrawer(false);
+      document.getElementById('btn-toggle-drawer').addEventListener('click', toggleDrawer);
+      document.getElementById('top-peer-trigger').addEventListener('click', toggleDrawer);
+      document.getElementById('drawer-close').addEventListener('click', toggleDrawer);
+
+      document.getElementById('tg-feed').addEventListener('click', function (e) {
+        var botBtn = e.target.closest('.js-bot-btn');
+        if (botBtn) {
+          var act = botBtn.getAttribute('data-act');
+          var isBuyer = act.indexOf('buyer_') === 0;
+          fetch(isBuyer ? '/api/buyer_bot' : '/api/bot/action', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: act,
+              offer_id: botBtn.getAttribute('data-oid'),
+              bucket: botBtn.getAttribute('data-bkt'),
+              idx: botBtn.getAttribute('data-idx'),
+              price: botBtn.getAttribute('data-prc'),
+              slug: botBtn.getAttribute('data-slug'),
+              page: botBtn.getAttribute('data-page'),
+              random_nft: botBtn.getAttribute('data-rnd')
+            })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (!res.ok) notify(res.error || 'Ошибка операции');
+            else if (res.state && window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state);
+            poll();
+            setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80);
+          });
+          return;
+        }
+        var rx = e.target.closest('.js-react');
+        if (rx) {
+          fetch('/api/messenger', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'react', me: myUser, chat_id: activeChatId, msg_id: rx.getAttribute('data-mid'), emoji: rx.getAttribute('data-em') || '❤️' })
+          }).then(poll);
+          return;
+        }
+        var rep = e.target.closest('.js-reply');
+        if (rep) {
+          replyToText = rep.getAttribute('data-txt');
+          document.getElementById('reply-preview').innerHTML = renderAppleEmojis(replyToText);
+          document.getElementById('reply-bar').style.display = 'flex';
+          document.getElementById('msg-input').focus();
+          return;
+        }
+        var del = e.target.closest('.js-del');
+        if (del) {
+          fetch('/api/messenger', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete_msg', me: myUser, chat_id: activeChatId, msg_id: del.getAttribute('data-mid') })
+          }).then(poll);
+          return;
+        }
+        var ed = e.target.closest('.js-edit');
+        if (ed) {
+          var mid = ed.getAttribute('data-mid');
+          var oldTxt = ed.getAttribute('data-txt');
+          showModal(
+            '<div class="tg-modal-title">Редактировать сообщение</div>' +
+            '<input type="text" class="tg-modal-inp" id="m-edit-inp" value="' + esc(oldTxt) + '">' +
+            '<div class="tg-modal-btns">' +
+              '<button type="button" class="tg-m-btn sec" id="m-cancel">Отмена</button>' +
+              '<button type="button" class="tg-m-btn pri" id="m-save">Сохранить</button>' +
+            '</div>',
+            function (box, close) {
+              var inp = box.querySelector('#m-edit-inp');
+              inp.focus();
+              box.querySelector('#m-cancel').onclick = close;
+              box.querySelector('#m-save').onclick = function () {
+                var nt = inp.value.trim();
+                if (!nt) return;
+                fetch('/api/messenger', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'edit_msg', me: myUser, chat_id: activeChatId, msg_id: mid, text: nt })
+                }).then(function () { close(); poll(); });
+              };
+            }
+          );
+        }
+      });
+
+      document.getElementById('reply-cancel').addEventListener('click', function () {
+        replyToText = null;
+        document.getElementById('reply-bar').style.display = 'none';
+      });
+
+      function openAccountModal() {
+        showModal(
+          '<div class="tg-modal-title">Аккаунт Telegram</div>' +
+          '<input type="text" class="tg-modal-inp" id="m-acc-user" value="' + esc(myUser) + '" placeholder="@username">' +
+          '<input type="text" class="tg-modal-inp" id="m-acc-name" placeholder="Имя (для регистрации)">' +
+          '<div class="tg-modal-btns">' +
+            '<button type="button" class="tg-m-btn sec" id="m-cancel">Отмена</button>' +
+            '<button type="button" class="tg-m-btn sec" id="m-login">Войти</button>' +
+            '<button type="button" class="tg-m-btn pri" id="m-reg">Создать</button>' +
+          '</div>',
+          function (box, close) {
+            box.querySelector('#m-cancel').onclick = close;
+            function submitAcc(isLogin) {
+              var u = box.querySelector('#m-acc-user').value.trim();
+              if (!u) return;
+              if (u.charAt(0) !== '@') u = '@' + u;
+              var nm = box.querySelector('#m-acc-name').value.trim() || u.slice(1);
+              fetch('/api/messenger', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'register', me: u, name: nm, login: isLogin })
+              }).then(function (r) { return r.json(); }).then(function (res) {
+                if (!res.ok) { notify(res.error || 'Ошибка аккаунта'); return; }
+                myUser = u;
+                localStorage.setItem('tg_messenger_me', u);
+                close(); poll();
+                notify('Аккаунт: ' + u);
+              });
+            }
+            box.querySelector('#m-login').onclick = function () { submitAcc(true); };
+            box.querySelector('#m-reg').onclick = function () { submitAcc(false); };
+          }
+        );
+      }
+      document.getElementById('btn-switch-acc').addEventListener('click', openAccountModal);
+
+      document.getElementById('btn-new-chat').addEventListener('click', function () {
+        showModal(
+          '<div class="tg-modal-title">Новый диалог или группа</div>' +
+          '<input type="text" class="tg-modal-inp" id="m-new-val" placeholder="@username или название группы">' +
+          '<div class="tg-modal-btns">' +
+            '<button type="button" class="tg-m-btn sec" id="m-cancel">Отмена</button>' +
+            '<button type="button" class="tg-m-btn sec" id="m-grp">Создать группу</button>' +
+            '<button type="button" class="tg-m-btn pri" id="m-dm">Открыть ЛС</button>' +
+          '</div>',
+          function (box, close) {
+            var inp = box.querySelector('#m-new-val');
+            inp.focus();
+            box.querySelector('#m-cancel').onclick = close;
+            box.querySelector('#m-dm').onclick = function () {
+              var t = inp.value.trim(); if (!t) return;
+              fetch('/api/messenger', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'open_dm', me: myUser, target: t })
+              }).then(function (r) { return r.json(); }).then(function (res) {
+                if (!res.ok) { notify(res.error || 'Ошибка'); return; }
+                activeChatId = res.chat_id; close(); poll();
+              });
+            };
+            box.querySelector('#m-grp').onclick = function () {
+              var t = inp.value.trim(); if (!t) return;
+              fetch('/api/messenger', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'create_group', me: myUser, title: t })
+              }).then(function (r) { return r.json(); }).then(function (res) {
+                if (!res.ok) { notify(res.error || 'Ошибка'); return; }
+                activeChatId = res.chat_id; close(); poll();
+              });
+            };
+          }
+        );
+      });
+
+      document.getElementById('btn-send-ton').addEventListener('click', function () {
+        var chat = (dataCache?.chats || []).find(function (c) { return c.id === activeChatId && c.type === 'dm'; });
+        if (!chat) { notify('Выберите личный чат'); return; }
+        var sourceChatId = chat.id;
+        showModal(
+          '<div class="tg-modal-title">Перевести TON</div>' +
+          '<div style="color:var(--tg-muted);">Получатель ' + esc(chatDisplayTitle(chat)) + ' · Комиссия 0,005 TON</div>' +
+          '<input type="number" step="0.0001" min="0.0001" required class="tg-modal-inp" id="m-ton-amt" value="1" aria-label="Сумма в TON">' +
+          '<div class="tg-modal-btns">' +
+            '<button type="button" class="tg-m-btn sec" id="m-cancel">Отмена</button>' +
+            '<button type="button" class="tg-m-btn pri" id="m-send">Отправить</button>' +
+          '</div>',
+          function (box, close) {
+            var inp = box.querySelector('#m-ton-amt');
+            var sendButton = box.querySelector('#m-send');
+            var currentAmount;
+            var requestId;
+            inp.focus();
+            box.querySelector('#m-cancel').onclick = close;
+            sendButton.onclick = function () {
+              if (sendButton.disabled || !inp.reportValidity()) return;
+              var amount = inp.valueAsNumber;
+              if (!Number.isFinite(amount) || amount <= 0) return;
+              if (currentAmount !== amount) {
+                currentAmount = amount;
+                requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+                  return byte.toString(16).padStart(2, '0');
+                }).join('');
+              }
+              sendButton.disabled = true;
+              fetch('/api/wallet/send', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: sourceChatId, amount: amount, request_id: requestId })
+              }).then(function (r) { return r.json(); }).then(function (res) {
+                if (!res.ok) { notify(res.error || 'Ошибка перевода'); return; }
+                window.LocalFragmentRefreshHeader?.(res.state);
+                if (activeChatId === sourceChatId && res.chat_id) activeChatId = res.chat_id;
+                poll();
+                close();
+                notify('Переведено ' + amount + ' TON');
+              }).catch(function () {
+                notify('Связь прервалась. Проверьте историю или повторите операцию с той же суммой.');
+              }).finally(function () {
+                sendButton.disabled = false;
+              });
+            };
+          }
+        );
+      });
+
+      function openClearChatModal() {
+        showModal(
+          '<div class="tg-modal-title">Очистить историю чата?</div>' +
+          '<div style="font-size:13px;color:var(--tg-muted);">Все сообщения в этом диалоге будут удалены.</div>' +
+          '<div class="tg-modal-btns">' +
+            '<button type="button" class="tg-m-btn sec" id="m-cancel">Отмена</button>' +
+            '<button type="button" class="tg-m-btn pri" style="background:#d94848;" id="m-ok">Очистить</button>' +
+          '</div>',
+          function (box, close) {
+            box.querySelector('#m-cancel').onclick = close;
+            box.querySelector('#m-ok').onclick = function () {
+              fetch('/api/messenger', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'clear_chat', me: myUser, chat_id: activeChatId })
+              }).then(function () { close(); poll(); notify('История очищена'); });
+            };
+          }
+        );
+      }
+
+      document.getElementById('btn-share-asset').addEventListener('click', function () {
+        fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
+          var items = []
+            .concat((s.owned_gifts || []).map(function (g) { return '🎁 ' + g.title; }))
+            .concat((s.owned_numbers || []).map(function (n) { return '📱 ' + n.number; }))
+            .concat((s.owned_usernames || []).map(function (u) { return '💎 ' + u.name; }));
+          if (!items.length) { notify('В инвентаре пока нет активов'); return; }
+          showModal(
+            '<div class="tg-modal-title">Отправить актив в чат</div>' +
+            '<div class="tg-asset-pick-list">' +
+              items.map(function (it) {
+                return '<button type="button" class="tg-asset-pick-item" data-val="' + esc(it) + '">' + renderAppleEmojis(it) + '</button>';
+              }).join('') +
+            '</div>' +
+            '<div class="tg-modal-btns"><button type="button" class="tg-m-btn sec" id="m-cancel">Закрыть</button></div>',
+            function (box, close) {
+              box.querySelector('#m-cancel').onclick = close;
+              box.querySelectorAll('.tg-asset-pick-item').forEach(function (btn) {
+                btn.onclick = function () {
+                  sendText(btn.getAttribute('data-val'));
+                  close();
+                };
+              });
+            }
+          );
+        });
+      });
+
+      poll();
+      setInterval(poll, 1000);
+    })();
+  </script>
+</body>
+</html>

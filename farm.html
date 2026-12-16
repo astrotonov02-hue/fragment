@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html class="header-tabs">
+<head>
+  <meta charset="utf-8">
+  <title>TON Miner — Farm</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="shortcut icon" href="/img/fragment.ico" type="image/x-icon" />
+  <link href="/css/font-roboto.css?1" rel="stylesheet" type="text/css">
+  <link href="/css/bootstrap.min.css?3" rel="stylesheet">
+  <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
+  <link href="/css/auction.css?114" rel="stylesheet">
+  <style>
+    .farm-shell {
+      max-width: 1080px; margin: 22px auto 64px; padding: 0 16px;
+      display: grid; grid-template-columns: 1fr 380px; gap: 22px; align-items: start;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Roboto", sans-serif;
+    }
+    @media (max-width: 860px) { .farm-shell { grid-template-columns: 1fr; } }
+
+    .farm-stage {
+      background: radial-gradient(circle at 50% 45%, rgba(69, 174, 245, 0.16), #151a21 72%);
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 22px;
+      padding: 32px 20px; text-align: center; position: relative; overflow: hidden;
+    }
+    .farm-bal { font-size: 42px; font-weight: 800; letter-spacing: -0.6px; margin-bottom: 4px; }
+    .farm-sub { font-size: 13px; color: #8c9aa9; margin-bottom: 28px; }
+
+    .ton-coin-btn {
+      width: 220px; height: 220px; border-radius: 50%; border: 4px solid rgba(69, 174, 245, 0.45);
+      background: radial-gradient(circle at 35% 30%, #64c4ff, #248bda 55%, #114373 100%);
+      box-shadow: 0 0 50px rgba(36, 139, 218, 0.45), inset 0 6px 18px rgba(255,255,255,0.35);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; user-select: none; transition: transform 0.07s ease;
+      position: relative;
+    }
+    .ton-coin-btn:active { transform: scale(0.93); }
+    .ton-coin-btn svg { width: 105px; height: 105px; fill: #fff; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35)); }
+
+    .float-plus {
+      position: absolute; pointer-events: none; font-weight: 800; font-size: 20px; color: #fff;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.6); animation: floatUp 0.75s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -70px) scale(1.15); }
+    }
+
+    .energy-wrap { max-width: 340px; margin: 28px auto 0; }
+    .energy-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .energy-track { height: 12px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+    .energy-fill { height: 100%; background: linear-gradient(90deg, #45aef5, #39cc83); width: 100%; transition: width 0.15s; }
+
+    .upg-panel {
+      background: var(--local-card, #1e252d); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 22px; padding: 20px;
+    }
+    .upg-card {
+      background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 14px; padding: 14px; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .upg-card:last-child { margin-bottom: 0; }
+  </style>
+</head>
+<body class="emoji_image no-transition">
+  <div id="aj_content">
+    <header class="tm-header with-tabs">
+      <div class="tm-header-logo">
+        <a href="/" class="tm-logo js-header-logo js-logo js-random-logo js-logo-hoverable">
+          <i class="tm-logo-icon js-logo-icon"></i>
+          <i class="tm-logo-text"></i>
+        </a>
+      </div>
+      <div class="tm-header-body">
+        <div class="tm-header-tabs-wrap">
+          <div class="tm-header-tabs tm-x-scrollable js-x-scrollable">
+            <a href="/" class="tm-header-tab">Usernames</a>
+            <a href="/numbers" class="tm-header-tab">Numbers</a>
+            <a href="/gifts" class="tm-header-tab">Gifts</a>
+            <a href="/stars" class="tm-header-tab">Stars</a>
+            <a href="/premium" class="tm-header-tab">Premium</a>
+            <a href="/cases" class="tm-header-tab">Cases</a>
+            <a href="/ads" class="tm-header-tab">Ads</a>
+          </div>
+        </div>
+      </div>
+      <div class="tm-header-actions tm-header-actions-wide"></div>
+    </header>
+
+    <main class="farm-shell">
+      <section class="farm-stage" id="farm-stage">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px;"><span id="f-rank" style="background:rgba(69,174,245,0.16);color:#45aef5;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;">Bronze Miner</span><button type="button" id="f-daily-btn" class="btn btn-default btn-sm" style="border-radius:999px;">Ежедневный бонус (+0.25 TON)</button></div>
+        <div class="farm-bal icon-before icon-ton" id="f-bal">0.00</div>
+        <div class="farm-sub">Всего намайнено: <strong id="f-total" style="color:#fff;">0</strong> TON · Доход/тап: <strong id="f-tap-val" style="color:#45aef5;">+0.01</strong> TON</div>
+
+        <button type="button" class="ton-coin-btn" id="coin-btn" aria-label="Tap to mine TON" disabled>
+          <svg viewBox="0 0 24 24"><path d="M12 2L3 7l9 15 9-15-9-5zm0 2.6L18.2 8 12 18.2 5.8 8 12 4.6z"/></svg>
+        </button>
+
+        <div class="energy-wrap">
+          <div class="energy-head">
+            <span>⚡ Энергия</span>
+            <span id="f-energy-txt">100 / 100</span>
+          </div>
+          <div class="energy-track"><div class="energy-fill" id="f-energy-bar"></div></div>
+          <div style="font-size:12px;color:#8c9aa9;margin-top:8px;" id="f-regen-txt">Регенерация: 0.5/сек · Авто-майнер: 0 TON/мин</div>
+        </div>
+      </section>
+
+      <aside class="upg-panel">
+        <h2 style="margin:0 0 14px;font-size:18px;font-weight:700;">Улучшения майнера</h2>
+        <div id="upg-list"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="/js/jquery.min.js?1"></script>
+  <script src="/js/bootstrap.min.js"></script>
+  <script src="/js/local-clone.js"></script>
+  <script>
+    (function () {
+      var state = null;
+      var pendingTaps = 0;
+      var flushTimer = null;
+      var busy = false;
+
+      function calcCost(base, lvl, isZeroBased) {
+        return +(base * Math.pow(2.5, isZeroBased ? lvl : (lvl - 1))).toFixed(2);
+      }
+
+      function render() {
+        if (!state) return;
+        document.getElementById('coin-btn').disabled = false;
+        var u = state.user || {};
+        var f = u.farm || { energy: 100, max_energy: 100, tap_lvl: 1, energy_lvl: 1, regen_lvl: 1, rig_lvl: 0, total_mined: 0 };
+        var tapReward = +(0.001 + (f.tap_lvl - 1) * 0.0005).toFixed(4);
+        var regenRate = +(0.20 + (f.regen_lvl - 1) * 0.10).toFixed(2);
+        var rigPerMin = +(f.rig_lvl * 0.02).toFixed(2);
+
+        var mined = Number(f.total_mined || 0); document.getElementById('f-rank').textContent = mined >= 500 ? '?? TON Whale' : (mined >= 150 ? '?? Diamond Miner' : (mined >= 40 ? '?? Gold Miner' : (mined >= 10 ? '?? Silver Miner' : 'Bronze Miner'))); document.getElementById('f-bal').textContent = Number(u.ton_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+        document.getElementById('f-total').textContent = Number(f.total_mined || 0).toFixed(2);
+        document.getElementById('f-tap-val').textContent = '+' + tapReward;
+        renderEnergy(f);
+        document.getElementById('f-regen-txt').textContent = 'Реген: ' + regenRate + '/сек · Авто-майнер: ' + rigPerMin + ' TON/мин';
+
+        var upgrades = [
+          { kind: 'tap_lvl', title: 'Сила тапа', desc: '+0.005 TON за клик', lvl: f.tap_lvl, cost: calcCost(15, f.tap_lvl, false) },
+          { kind: 'energy_lvl', title: 'Запас энергии', desc: '+25 макс. энергии', lvl: f.energy_lvl, cost: calcCost(20, f.energy_lvl, false) },
+          { kind: 'regen_lvl', title: 'Регенерация', desc: '+0.25 энергии/сек', lvl: f.regen_lvl, cost: calcCost(25, f.regen_lvl, false) },
+          { kind: 'rig_lvl', title: 'ASIC-риг (авто)', desc: '+0.05 TON/мин пассивно', lvl: f.rig_lvl, cost: calcCost(100, f.rig_lvl, true) }
+        ];
+
+        document.getElementById('upg-list').innerHTML = upgrades.map(function (up) {
+          return '<div class="upg-card">' +
+            '<div><div style="font-weight:700;font-size:14px;">' + up.title + ' <span style="color:#45aef5;">Lv.' + up.lvl + '</span></div>' +
+            '<div style="font-size:12px;color:#8c9aa9;">' + up.desc + '</div></div>' +
+            '<button type="button" class="btn btn-primary btn-sm js-upg" data-kind="' + up.kind + '">' + up.cost + ' TON</button>' +
+          '</div>';
+        }).join('');
+      }
+
+      function renderEnergy(farm) {
+        document.getElementById('f-energy-txt').textContent = Math.floor(farm.energy) + ' / ' + farm.max_energy;
+        document.getElementById('f-energy-bar').style.width = Math.min(100, farm.energy / farm.max_energy * 100) + '%';
+      }
+
+      function farmRequest(action, payload) {
+        busy = true;
+        return fetch('/api/farm/' + action, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (res.state) {
+            state = res.state;
+            render();
+            if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(state);
+          }
+          return res;
+        }).catch(function () {
+          return { ok: false, error: 'Сервер недоступен' };
+        }).finally(function () { busy = false; });
+      }
+
+      function flushTaps() {
+        if (!pendingTaps || busy) return;
+        var count = Math.min(10, pendingTaps);
+        pendingTaps -= count;
+        farmRequest('tap', { taps: count }).then(function (res) {
+          if (!res.ok) {
+            pendingTaps = 0;
+            if (!res.state && window.LocalFragmentToast) window.LocalFragmentToast(res.error || 'Ошибка');
+          }
+          flushTaps();
+        });
+      }
+
+      document.getElementById('coin-btn').addEventListener('click', function (e) {
+        if (!state || state.user.farm.energy < pendingTaps + 1) return;
+        var tapReward = +(0.01 + (state.user.farm.tap_lvl - 1) * 0.005).toFixed(4);
+
+        // Floating +TON particle
+        var stage = document.getElementById('farm-stage');
+        var rect = stage.getBoundingClientRect();
+        var p = document.createElement('div');
+        p.className = 'float-plus';
+        p.textContent = '+' + tapReward;
+        p.style.left = (e.clientX - rect.left) + 'px';
+        p.style.top = (e.clientY - rect.top) + 'px';
+        stage.appendChild(p);
+        setTimeout(function () { p.remove(); }, 760);
+
+        pendingTaps++;
+        clearTimeout(flushTimer);
+        flushTimer = setTimeout(flushTaps, 160);
+      });
+
+      document.getElementById('upg-list').addEventListener('click', function (e) {
+        var btn = e.target.closest('.js-upg');
+        if (!btn || busy || pendingTaps) return;
+        farmRequest('upgrade', { kind: btn.dataset.kind }).then(function (res) {
+          if (!res.ok && window.LocalFragmentToast) window.LocalFragmentToast(res.error || 'Ошибка');
+          flushTaps();
+        });
+      });
+
+      setInterval(function () {
+        if (!state) return;
+        var f = state.user.farm;
+        var regenRate = 0.20 + (f.regen_lvl - 1) * 0.10;
+        if (f.energy < f.max_energy) {
+          f.energy = Math.min(f.max_energy, f.energy + regenRate * 0.5);
+          renderEnergy(f);
+        }
+      }, 500);
+
+      function sync() {
+        if (!busy && !pendingTaps) farmRequest('state', {}).then(flushTaps);
+      }
+      sync();
+      setInterval(sync, 5000);
+      document.getElementById('f-daily-btn').addEventListener('click', function () {
+        if (busy || pendingTaps) return;
+        farmRequest('daily', {}).then(function (res) {
+          window.LocalFragmentToast && window.LocalFragmentToast(res.ok ? 'Получено +2.5 TON!' : res.error || 'Бонус недоступен');
+          flushTaps();
+        });
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); document.getElementById('coin-btn').click(); }
+      });
+    })();
+  </script>
+</body>
+</html>

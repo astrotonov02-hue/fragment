@@ -1,0 +1,106 @@
+{
+  "user": {
+    "name": "dj",
+    "username": "@dj",
+    "wallet": "UQBx9k4m...7f9A",
+    "ton_balance": 0.002,
+    "usdt_balance": 0.0,
+    "not_balance": 0,
+    "dogs_balance": 0,
+    "staked_ton": 0.0,
+    "battery_charges": 20,
+    "stars_balance": 0,
+    "achievements_claimed": [],
+    "status_text": "online",
+    "avatar_emoji": "",
+    "bio": "TON & Fragment Collector",
+    "profile_bg": "radial-gradient(circle at 50% 25%, rgba(10, 132, 255, 0.22), transparent 70%)",
+    "premium_months": 0,
+    "active_track": 0,
+    "tracks": [
+      {
+        "title": "Midnight TON",
+        "artist": "VANTA",
+        "url": "synth:midnight",
+        "duration": "2:45"
+      },
+      {
+        "title": "Fragment Echo",
+        "artist": "Telegram Waves",
+        "url": "synth:echo",
+        "duration": "3:12"
+      },
+      {
+        "title": "Astral Shard",
+        "artist": "Synth Studio",
+        "url": "synth:astral",
+        "duration": "2:18"
+      }
+    ],
+    "farm": {
+      "energy": 49.07726764678955,
+      "max_energy": 50,
+      "tap_lvl": 1,
+      "energy_lvl": 1,
+      "regen_lvl": 1,
+      "rig_lvl": 0,
+      "total_mined": 0.002,
+      "last_ts": 1797357068.8670263,
+      "last_daily": 0
+    }
+  },
+  "settings": {
+    "theme": "fragment",
+    "accent": "#0a84ff",
+    "show_floating_gifts": true,
+    "show_premium_badge": true
+  },
+  "owned_usernames": [],
+  "owned_numbers": [],
+  "owned_gifts": [],
+  "listings": [],
+  "accounts": [
+    {
+      "username": "@dj",
+      "name": "dj",
+      "avatar": "D",
+      "status": "online"
+    },
+    {
+      "username": "@alex",
+      "name": "Alex",
+      "avatar": "A",
+      "status": "online"
+    },
+    {
+      "username": "@durov",
+      "name": "Pavel Durov",
+      "avatar": "PD",
+      "status": "last seen recently"
+    }
+  ],
+  "chats": [
+    {
+      "id": "general",
+      "type": "group",
+      "title": "Fragment Chat",
+      "members": [
+        "@dj",
+        "@alex",
+        "@durov"
+      ],
+      "avatar": "??",
+      "status": "3 members",
+      "messages": [
+        {
+          "id": "m1",
+          "from": "@durov",
+          "from_name": "Pavel Durov",
+          "text": "Welcome to Fragment.",
+          "time": "20:49"
+        }
+      ]
+    }
+  ],
+  "history": []
+}

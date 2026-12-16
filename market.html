@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html class="header-tabs">
+<head>
+  <meta charset="utf-8">
+  <title>P2P Market — Fragment</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="shortcut icon" href="/img/fragment.ico" type="image/x-icon" />
+  <link href="/css/font-roboto.css?1" rel="stylesheet" type="text/css">
+  <link href="/css/bootstrap.min.css?3" rel="stylesheet">
+  <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
+  <link href="/css/auction.css?114" rel="stylesheet">
+  <style>
+    .mkt-wrap { max-width: 1180px; margin: 24px auto 64px; padding: 0 16px; }
+    .mkt-tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .mkt-tab {
+      background: rgba(255,255,255,0.06); border: 0; color: #8c9aa9;
+      padding: 8px 16px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .mkt-tab.active { background: var(--local-accent, #248bda); color: #fff; }
+    .mkt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    .mkt-card {
+      background: var(--local-card, #1e252d); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .mkt-art {
+      height: 120px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle, #262c36, #0b0d11);
+    }
+    .mkt-art img { width: 86px; height: 86px; object-fit: contain; }
+  </style>
+</head>
+<body class="emoji_image no-transition">
+  <div id="aj_content">
+    <header class="tm-header with-tabs">
+      <div class="tm-header-logo">
+        <a href="/" class="tm-logo js-header-logo js-logo js-random-logo js-logo-hoverable">
+          <i class="tm-logo-icon js-logo-icon"></i>
+          <i class="tm-logo-text"></i>
+        </a>
+      </div>
+      <div class="tm-header-body">
+        <div class="tm-header-tabs-wrap">
+          <div class="tm-header-tabs tm-x-scrollable js-x-scrollable">
+            <a href="/" class="tm-header-tab">Usernames</a>
+            <a href="/numbers" class="tm-header-tab">Numbers</a>
+            <a href="/gifts" class="tm-header-tab">Gifts</a>
+            <a href="/stars" class="tm-header-tab">Stars</a>
+            <a href="/premium" class="tm-header-tab">Premium</a>
+            <a href="/cases" class="tm-header-tab">Cases</a>
+            <a href="/ads" class="tm-header-tab">Ads</a>
+          </div>
+        </div>
+      </div>
+      <div class="tm-header-actions tm-header-actions-wide"></div>
+    </header>
+
+    <main class="mkt-wrap">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
+        <div>
+          <h1 style="margin:0;font-size:26px;font-weight:700;">P2P Market</h1>
+          <div style="color:#8c9aa9;font-size:14px;">Лоты пользователей — подарки, номера +888 и @юзернеймы</div>
+        </div>
+        <a href="/my/assets" class="btn btn-primary">Выставить свой актив</a>
+      </div>
+
+      <div class="mkt-tabs">
+        <button type="button" class="mkt-tab active" data-kind="all">Все</button>
+        <button type="button" class="mkt-tab" data-kind="gift">Подарки</button>
+        <button type="button" class="mkt-tab" data-kind="number">Номера +888</button>
+        <button type="button" class="mkt-tab" data-kind="username">Юзернеймы</button>
+      </div>
+
+      <div id="mkt-grid" class="mkt-grid"></div>
+    </main>
+  </div>
+
+  <script src="/js/jquery.min.js?1"></script>
+  <script src="/js/bootstrap.min.js"></script>
+  <script src="/js/local-clone.js"></script>
+  <script>
+    (function () {
+      var state = null;
+      var filterKind = 'all';
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      function render() {
+        if (!state) return;
+        var myId = state.auth_user && state.auth_user.id;
+        var list = (state.market_listings || state.listings || []).filter(function (l) {
+          return filterKind === 'all' || l.kind === filterKind;
+        });
+        var box = document.getElementById('mkt-grid');
+        if (!list.length) {
+          box.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:48px;color:#8c9aa9;background:var(--local-card,#1e252d);border-radius:16px;">На P2P-маркете пока пусто. Выставите свой актив в <a href="/my/assets" style="color:var(--local-accent,#248bda);">профиле</a>!</div>';
+          return;
+        }
+        box.innerHTML = list.map(function (l) {
+          var item = l.item || {};
+          var bg = item.backdrop_bg || 'radial-gradient(circle,#262c36,#0b0d11)';
+          var isMine = (myId && l.seller_id === myId) || (state.user && l.seller && l.seller.toLowerCase() === (state.user.username || '').toLowerCase());
+          var art = l.kind === 'gift'
+            ? '<div class="mkt-art" style="background:' + esc(bg) + ';"><img src="' + esc(item.thumb || '/img/fragment_icon.svg') + '"></div>'
+            : '<div class="mkt-art" style="font-size:20px;font-weight:800;color:#54b2ff;">' + esc(l.title) + '</div>';
+          var btnHtml = isMine
+            ? '<span style="font-size:12px;color:#8c9aa9;font-weight:600;">Ваш лот</span>'
+            : '<button type="button" class="btn btn-primary btn-sm js-p2p-buy" data-id="' + esc(l.id) + '">Купить</button>';
+          return '<div class="mkt-card">' + art +
+            '<div style="font-weight:700;font-size:15px;">' + esc(l.title) + '</div>' +
+            '<div style="font-size:12px;color:#8c9aa9;">Продавец: ' + esc(l.seller || '@dj') + '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;">' +
+              '<span class="icon-before icon-ton" style="font-weight:800;font-size:15px;">' + esc(l.price) + '</span>' +
+              btnHtml +
+            '</div></div>';
+        }).join('');
+      }
+
+      document.querySelectorAll('.mkt-tab').forEach(function (b) {
+        b.addEventListener('click', function () {
+          document.querySelectorAll('.mkt-tab').forEach(function (x) { x.classList.remove('active'); });
+          b.classList.add('active');
+          filterKind = b.getAttribute('data-kind');
+          render();
+        });
+      });
+
+      document.getElementById('mkt-grid').addEventListener('click', function (e) {
+        var btn = e.target.closest('.js-p2p-buy');
+        if (!btn) return;
+        fetch('/api/market/buy', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: btn.getAttribute('data-id') })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (res.ok) { state = res.state; render(); if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state); window.LocalFragmentToast && window.LocalFragmentToast('Куплено на P2P маркете!'); }
+          else window.LocalFragmentToast && window.LocalFragmentToast(res.error || 'Ошибка');
+        });
+      });
+
+      fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) { state = s; render(); });
+    })();
+  </script>
+</body>
+</html>

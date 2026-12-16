@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html class="header-tabs" lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Tonkeeper — Кошелёк Fragment</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="shortcut icon" href="/img/fragment.ico" type="image/x-icon" />
+  <link href="/css/font-roboto.css?1" rel="stylesheet" type="text/css">
+  <link href="/css/bootstrap.min.css?3" rel="stylesheet">
+  <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
+  <link href="/css/auction.css?114" rel="stylesheet">
+  <link href="/css/fragment-glass.css" rel="stylesheet">
+  <style>
+    .tk-body { color: var(--glass-ink); }
+    .tk-body .tm-header { background: #19253bd9 !important; border-bottom: 1px solid var(--glass-edge); }
+    .tk-shell {
+      width: 100%; max-width: 1220px; margin: clamp(18px, 4vw, 46px) auto 64px; padding: 0 18px;
+      display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.35fr); gap: 18px; align-items: start;
+      font-family: Roboto, "Segoe UI", sans-serif;
+    }
+    .tk-card { min-width: 0; border-radius: 27px; padding: clamp(13px, 2.2vw, 24px); }
+    .tk-heading { margin: 0 0 16px; font: 700 25px/1.1 ProductSans, Roboto, sans-serif; color: var(--glass-ink); }
+    .tk-shell :focus-visible, .tk-dialog :focus-visible { outline: 2px solid var(--glass-accent); outline-offset: 2px; }
+    .tk-top-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; }
+    .tk-top-controls { display: flex; align-items: center; gap: 5px; }
+    .tk-top-pill, .tk-battery-pill {
+      display: inline-flex; align-items: center; min-width: 0; gap: 6px; padding: 7px 10px;
+      border: 1px solid var(--glass-edge); border-radius: 99px; background: var(--glass-element); color: var(--glass-ink);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tk-top-pill:hover, .tk-battery-pill:hover { background: #c6dfff41; }
+    .tk-battery-pill { color: #b7f4ce; }
+    .tk-version { font-size: 11px; color: var(--glass-muted); }
+    #tk-wallet-name { max-width: 130px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .tk-balance-wrap {
+      margin: 12px 0; padding: 25px 12px 16px; text-align: center; border: 1px solid #d5eeff44; border-radius: 23px;
+      background: radial-gradient(ellipse at 10% 6%, #b4dcff47, transparent 70%),
+        radial-gradient(ellipse at 94% 100%, #83d8df43, transparent 62%), linear-gradient(140deg, #2743759e, #37346387);
+      box-shadow: inset 0 1px #effaff55;
+    }
+    .tk-balance-label { margin-bottom: 7px; color: var(--glass-muted); font-size: 13px; }
+    .tk-balance-usd { font: 700 clamp(28px, 4.1vw, 51px)/1.07 ProductSans, Roboto, sans-serif; overflow-wrap: anywhere; }
+    .tk-ton-balance { margin: 7px 0 13px; color: var(--glass-accent); font-size: 14px; }
+    .tk-addr-sub {
+      max-width: 100%; border: 1px solid var(--glass-edge); border-radius: 99px; padding: 5px 10px;
+      background: #15203e63; color: var(--glass-muted); font: 12px Consolas, monospace; overflow-wrap: anywhere;
+    }
+    .tk-addr-sub:hover { color: var(--glass-ink); border-color: var(--glass-accent); }
+    .tk-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 18px; }
+    .tk-act {
+      min-width: 0; padding: 8px 1px; border: 1px solid var(--glass-edge); border-radius: 15px;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      background: var(--glass-element); color: var(--glass-ink); font-size: 12px; font-weight: 600;
+    }
+    .tk-act-circle {
+      width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center;
+      background: #c1e5fa28; color: var(--glass-accent); font-size: 21px; line-height: 1;
+    }
+    .tk-act.primary { background: #a7ebed3b; border-color: #b1f5f76e; }
+    .tk-act.primary .tk-act-circle { background: var(--glass-accent); color: #173441; }
+    .tk-act:hover { background: #c6e8fe39; }
+    .tk-section-title { margin: 0 0 9px 3px; font: 700 17px/1.15 ProductSans, Roboto, sans-serif; color: var(--glass-ink); }
+    .tk-token-list {
+      background: #101a2d4d; border: 1px solid var(--glass-edge); border-radius: 16px; overflow-y: auto; max-height: 460px;
+    }
+    .tk-token-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 9px; overflow-wrap: anywhere;
+      padding: 11px 12px; border-bottom: 1px solid #cde7ff1a;
+    }
+    .tk-token-row:last-child { border-bottom: 0; }
+    .tk-token-ico {
+      width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+      font-weight: 800; font-size: 11px; flex: none; position: relative; overflow: hidden;
+    }
+    .tk-token-ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .tk-tabs {
+      display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 0 0 14px;
+      background: #101a2d68; border: 1px solid var(--glass-edge); border-radius: 16px;
+    }
+    .tk-tab {
+      flex: 1; background: transparent; padding: 8px; border: 1px solid transparent; border-radius: 12px;
+      color: var(--glass-muted); font-size: 13px; font-weight: 600; white-space: nowrap;
+    }
+    .tk-tab.active, .tk-tf-btn.active { color: var(--glass-ink); background: #b5d7fc32; border-color: var(--glass-edge); }
+    .tk-tab:not(.active):hover, .tk-tf-btn:not(.active):hover { color: var(--glass-ink); }
+    .tk-nft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 138px), 1fr)); gap: 10px; }
+    .tk-nft-item, .tk-overview {
+      background: var(--glass-element); border: 1px solid var(--glass-edge); border-radius: 17px; padding: 9px; color: var(--glass-ink);
+    }
+    .tk-nft-item { text-align: center; min-width: 0; overflow-wrap: anywhere; }
+    .tk-nft-item:hover { border-color: var(--glass-accent); color: var(--glass-ink); text-decoration: none; }
+    .tk-nft-item img { width: 82px; height: 82px; object-fit: contain; margin: 4px auto; display: block; }
+    .tk-empty { padding: 28px 10px; text-align: center; color: var(--glass-muted); }
+    .tk-input {
+      width: 100%; min-width: 0; background: #121b2f80; border: 1px solid var(--glass-edge); color: var(--glass-ink);
+      border-radius: 13px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px;
+    }
+    .tk-input:focus { border-color: var(--glass-accent); }
+    .tk-btn, .tk-btn-sec {
+      border: 1px solid var(--glass-edge); border-radius: 13px; padding: 10px 13px; font-size: 14px; font-weight: 700;
+    }
+    .tk-btn { width: 100%; background: var(--glass-accent); color: #173441; }
+    .tk-btn:hover { background: #ccfafb; }
+    .tk-btn-sec { background: var(--glass-element); color: var(--glass-ink); }
+    .tk-btn-sec:hover { background: #b5d7fc32; }
+    .tk-chart-card {
+      margin-bottom: 14px; border: 1px solid var(--glass-edge); border-radius: 20px; padding: 14px;
+      background: linear-gradient(135deg, #36628052, #8772be27), #121d325d;
+    }
+    .tk-chart-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 7px; }
+    .tk-chart-label { color: var(--glass-muted); font-size: 12px; }
+    .tk-chart-price { font: 700 23px/1.1 ProductSans, Roboto, sans-serif; }
+    .tk-chart-controls { display: flex; gap: 3px; padding: 3px; background: #14213c73; border-radius: 12px; }
+    .tk-tf-btn {
+      background: transparent; border: 1px solid transparent; color: var(--glass-muted);
+      font-size: 12px; font-weight: 700; padding: 4px 7px; border-radius: 9px;
+    }
+    #tk-chart-svg { display: block; width: 100%; height: clamp(90px, 12vw, 145px); }
+    dialog.tk-dialog {
+      background: #263650f2; color: var(--glass-ink); border: 1px solid var(--glass-edge); box-shadow: var(--glass-rim);
+      border-radius: 22px; padding: 18px; max-width: 390px; width: calc(100% - 24px); margin: auto;
+    }
+    dialog.tk-dialog::backdrop { background: #101a2bb5; backdrop-filter: blur(7px); }
+    @media (max-width: 850px) {
+      .tk-shell { max-width: 600px; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    }
+    @media (max-width: 500px) {
+      .tk-shell { padding-inline: 10px; }
+      .tk-card { border-radius: 21px; }
+      .tk-act { font-size: 11px; }
+    }
+  </style>
+</head>
+<body class="emoji_image no-transition tk-body fragment-glass">
+  <div id="aj_content">
+    <header class="tm-header with-tabs">
+      <div class="tm-header-logo">
+        <a href="/" class="tm-logo js-header-logo js-logo js-random-logo js-logo-hoverable">
+          <i class="tm-logo-icon js-logo-icon"></i>
+          <i class="tm-logo-text"></i>
+        </a>
+      </div>
+      <div class="tm-header-body">
+        <div class="tm-header-tabs-wrap">
+          <div class="tm-header-tabs tm-x-scrollable js-x-scrollable">
+            <a href="/" class="tm-header-tab">Usernames</a>
+            <a href="/numbers" class="tm-header-tab">Numbers</a>
+            <a href="/gifts" class="tm-header-tab">Gifts</a>
+            <a href="/stars" class="tm-header-tab">Stars</a>
+            <a href="/premium" class="tm-header-tab">Premium</a>
+            <a href="/cases" class="tm-header-tab">Cases</a>
+            <a href="/ads" class="tm-header-tab">Ads</a>
+          </div>
+        </div>
+      </div>
+      <div class="tm-header-actions tm-header-actions-wide"></div>
+    </header>
+
+    <main class="tk-shell">
+      <!-- Left: Tonkeeper Main Wallet -->
+      <section class="tk-card glass-surface" aria-labelledby="tk-heading">
+        <h1 class="tk-heading" id="tk-heading">Кошелёк</h1>
+        <div class="tk-top-bar">
+          <button type="button" class="tk-top-pill" id="tk-wallet-pill">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="#45aef5"><path d="M12 2L3 7l9 15 9-15-9-5zm0 2.6L18.2 8 12 18.2 5.8 8 12 4.6z"/></svg>
+            <span id="tk-wallet-name">Tonkeeper</span>
+            <span class="tk-version" id="tk-ver">v4R2</span>
+          </button>
+          <div class="tk-top-controls">
+            <button type="button" class="tk-battery-pill" id="tk-battery-btn" title="Заряды батареи" aria-label="Заряды батареи">⚡ <span id="tk-bat-cnt">0</span></button>
+            <button type="button" class="tk-top-pill" id="tk-seed-btn" title="Фраза восстановления" aria-label="Фраза восстановления">🔑</button>
+          </div>
+        </div>
+
+        <div class="tk-balance-wrap">
+          <div class="tk-balance-label">Оценка портфеля</div>
+          <div class="tk-balance-usd" id="tk-total-usd">$0.00</div>
+          <div class="tk-ton-balance" id="tk-ton-balance">0 TON доступно</div>
+          <button type="button" class="tk-addr-sub" id="tk-addr" title="Скопировать адрес">UQBx9k4m...7f9A</button>
+        </div>
+
+        <div class="tk-actions">
+          <button type="button" class="tk-act primary" data-action="send"><span class="tk-act-circle" aria-hidden="true">↑</span><span>Перевод</span></button>
+          <button type="button" class="tk-act" data-action="receive"><span class="tk-act-circle" aria-hidden="true">↓</span><span>Получить</span></button>
+          <button type="button" class="tk-act" data-action="stake"><span class="tk-act-circle" aria-hidden="true">%</span><span>Стейкинг</span></button>
+          <button type="button" class="tk-act" data-action="swap"><span class="tk-act-circle" aria-hidden="true">⇄</span><span>Обмен</span></button>
+        </div>
+
+        <h2 class="tk-section-title">Валюты</h2>
+        <div class="tk-token-list" id="tk-tokens"></div>
+      </section>
+
+      <!-- Right: Portfolio Chart + Collectibles + Staking + Send/Swap + Activity + Browser -->
+      <section class="tk-card glass-surface" aria-labelledby="tk-chart-title">
+        <div class="tk-chart-card">
+          <div class="tk-chart-head">
+            <div>
+              <span id="tk-chart-title" class="tk-chart-label">Toncoin · Демо-курс</span>
+              <div class="tk-chart-price">$0.76</div>
+            </div>
+            <div class="tk-chart-controls" role="group" aria-label="Период графика">
+              <button type="button" class="tk-tf-btn" data-tf="1H" aria-pressed="false">1ч</button>
+              <button type="button" class="tk-tf-btn active" data-tf="1D" aria-pressed="true">1д</button>
+              <button type="button" class="tk-tf-btn" data-tf="1W" aria-pressed="false">1н</button>
+              <button type="button" class="tk-tf-btn" data-tf="1M" aria-pressed="false">1м</button>
+            </div>
+          </div>
+          <svg id="tk-chart-svg" viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+
+        <div class="tk-tabs" role="group" aria-label="Разделы кошелька">
+          <button type="button" class="tk-tab active" data-tab="collectibles" aria-pressed="true">NFT</button>
+          <button type="button" class="tk-tab" data-tab="transfer" aria-pressed="false">Перевод и обмен</button>
+          <button type="button" class="tk-tab" data-tab="staking" aria-pressed="false">Стейкинг</button>
+          <button type="button" class="tk-tab" data-tab="activity" aria-pressed="false">История</button>
+          <button type="button" class="tk-tab" data-tab="browser" aria-pressed="false">Сервисы</button>
+        </div>
+        <div id="tk-right-body"><div class="tk-empty">Загружаем кошелёк…</div></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="tk-modal" class="tk-dialog" closedby="any" aria-labelledby="tk-modal-title">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <strong id="tk-modal-title" style="font-size:18px;">Receive TON</strong>
+      <button type="button" onclick="document.getElementById('tk-modal').close()" class="tk-top-pill" aria-label="Закрыть">&times;</button>
+    </div>
+    <div id="tk-modal-body" style="text-align:center;"></div>
+  </dialog>
+
+  <script src="/js/jquery.min.js?1"></script>
+  <script src="/js/bootstrap.min.js"></script>
+  <script src="/js/qr-code-styling.js?1"></script>
+  <script src="/js/local-clone.js"></script>
+  <script>
+    (function () {
+      var state = null;
+      var curTab = 'collectibles';
+      var curVer = 'v4R2';
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      function drawChart(tf) {
+        var ptsMap = {
+          '1H': [52, 50, 54, 51, 56, 58, 55, 62, 64, 61, 68, 72],
+          '1D': [40, 44, 42, 49, 47, 53, 58, 54, 63, 66, 70, 76],
+          '1W': [28, 35, 31, 42, 48, 45, 52, 60, 57, 65, 72, 78],
+          '1M': [20, 26, 34, 30, 40, 46, 44, 55, 61, 59, 69, 77]
+        };
+        var pts = ptsMap[tf] || ptsMap['1D'];
+        var step = 600 / (pts.length - 1);
+        var coords = pts.map(function (v, i) { return (i * step).toFixed(1) + ',' + (88 - v).toFixed(1); });
+        var line = 'M' + coords.join(' L');
+        var area = line + ' L600,90 L0,90 Z';
+        document.getElementById('tk-chart-svg').innerHTML =
+          '<defs><linearGradient id="tkGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#a7ebed" stop-opacity="0.30"/><stop offset="100%" stop-color="#a7ebed" stop-opacity="0"/></linearGradient></defs>' +
+          '<path d="' + area + '" fill="url(#tkGrad)"/>' +
+          '<path d="' + line + '" fill="none" stroke="#a7ebed" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>';
+      }
+      drawChart('1D');
+
+      document.querySelectorAll('.tk-tf-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          document.querySelectorAll('.tk-tf-btn').forEach(function (x) {
+            x.classList.toggle('active', x === b);
+            x.setAttribute('aria-pressed', x === b);
+          });
+          drawChart(b.getAttribute('data-tf'));
+        });
+      });
+
+      var COINS_META = [
+        { sym: 'TON', name: 'Toncoin', key: 'ton_balance', usd: 0.76, dec: 4, chg: '+4.8%', bg: '#0098ea' },
+        { sym: 'USDT', name: 'Tether USD', key: 'usdt_balance', usd: 1.0, dec: 4, chg: '0.0%', bg: '#26a17b' },
+        { sym: 'USDC', name: 'USD Coin', key: 'usdc_balance', usd: 1.0, dec: 4, chg: '0.0%', bg: '#2775ca' },
+        { sym: 'BTC', name: 'Bitcoin', key: 'btc_balance', usd: 95000.0, dec: 8, chg: '+2.1%', bg: '#f7931a' },
+        { sym: 'ETH', name: 'Ethereum', key: 'eth_balance', usd: 3200.0, dec: 6, chg: '+1.8%', bg: '#627eea' },
+        { sym: 'SOL', name: 'Solana', key: 'sol_balance', usd: 185.0, dec: 5, chg: '+5.4%', bg: '#14f195' },
+        { sym: 'BNB', name: 'BNB', key: 'bnb_balance', usd: 640.0, dec: 5, chg: '+1.2%', bg: '#f3ba2f' },
+        { sym: 'XRP', name: 'XRP', key: 'xrp_balance', usd: 2.25, dec: 3, chg: '+4.1%', bg: '#23292f' },
+        { sym: 'ADA', name: 'Cardano', key: 'ada_balance', usd: 0.92, dec: 3, chg: '+0.9%', bg: '#0033ad' },
+        { sym: 'DOGE', name: 'Dogecoin', key: 'doge_balance', usd: 0.34, dec: 2, chg: '+7.2%', bg: '#c2a633' },
+        { sym: 'AVAX', name: 'Avalanche', key: 'avax_balance', usd: 40.0, dec: 4, chg: '+3.5%', bg: '#e84142' },
+        { sym: 'DOT', name: 'Polkadot', key: 'dot_balance', usd: 7.8, dec: 3, chg: '+1.5%', bg: '#e6007a' },
+        { sym: 'LINK', name: 'Chainlink', key: 'link_balance', usd: 21.0, dec: 4, chg: '+2.7%', bg: '#2a5ada' },
+        { sym: 'MATIC', name: 'Polygon', key: 'matic_balance', usd: 0.54, dec: 3, chg: '+1.1%', bg: '#8247e5' },
+        { sym: 'LTC', name: 'Litecoin', key: 'ltc_balance', usd: 108.0, dec: 4, chg: '+2.3%', bg: '#345d9d' },
+        { sym: 'UNI', name: 'Uniswap', key: 'uni_balance', usd: 13.5, dec: 4, chg: '+3.0%', bg: '#ff007a' },
+        { sym: 'TRX', name: 'TRON', key: 'trx_balance', usd: 0.24, dec: 2, chg: '+1.1%', bg: '#eb0029' },
+        { sym: 'SUI', name: 'Sui', key: 'sui_balance', usd: 4.1, dec: 3, chg: '+6.8%', bg: '#4da2ff' },
+        { sym: 'APT', name: 'Aptos', key: 'apt_balance', usd: 11.2, dec: 3, chg: '+2.9%', bg: '#1a1f26' },
+        { sym: 'ARB', name: 'Arbitrum', key: 'arb_balance', usd: 0.95, dec: 3, chg: '+1.7%', bg: '#28a0f0' },
+        { sym: 'OP', name: 'Optimism', key: 'op_balance', usd: 2.1, dec: 3, chg: '+2.2%', bg: '#ff0420' },
+        { sym: 'NEAR', name: 'NEAR Protocol', key: 'near_balance', usd: 6.4, dec: 3, chg: '+3.4%', bg: '#00ec97' },
+        { sym: 'ATOM', name: 'Cosmos', key: 'atom_balance', usd: 7.9, dec: 3, chg: '+1.4%', bg: '#2e3148' },
+        { sym: 'SHIB', name: 'Shiba Inu', key: 'shib_balance', usd: 2.6e-05, dec: 0, chg: '+4.0%', bg: '#ffa409' },
+        { sym: 'PEPE', name: 'Pepe', key: 'pepe_balance', usd: 2e-05, dec: 0, chg: '+9.4%', bg: '#3c8f43' },
+        { sym: 'NOT', name: 'Notcoin', key: 'not_balance', usd: 0.008, dec: 0, chg: '+2.4%', bg: '#1c242c' },
+        { sym: 'DOGS', name: 'DOGS', key: 'dogs_balance', usd: 0.0005, dec: 0, chg: '+6.1%', bg: '#111111' },
+        { sym: 'MAJOR', name: 'Major', key: 'major_balance', usd: 0.55, dec: 2, chg: '+3.2%', bg: '#248bda' },
+        { sym: 'HMSTR', name: 'Hamster Kombat', key: 'hmstr_balance', usd: 0.0025, dec: 0, chg: '-1.4%', bg: '#eab308' },
+        { sym: 'CATI', name: 'Catizen', key: 'cati_balance', usd: 0.35, dec: 2, chg: '-0.8%', bg: '#f97316' },
+        { sym: 'STON', name: 'STON.fi', key: 'ston_balance', usd: 3.6, dec: 3, chg: '+3.1%', bg: '#0f62fe' },
+        { sym: 'GRAM', name: 'Gram', key: 'gram_balance', usd: 0.005, dec: 0, chg: '+2.0%', bg: '#0098ea' }
+      ];
+
+      function coinLogoHtml(c) {
+        var url = 'https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/' + c.sym.toLowerCase() + '.png';
+        return '<div class="tk-token-ico" aria-hidden="true" style="background:' + c.bg + ';">' +
+          '<span>' + c.sym.slice(0, 3) + '</span>' +
+          '<img src="' + url + '" alt="" loading="lazy" onerror="this.hidden=true">' +
+        '</div>';
+      }
+
+      function formatUnitUsd(v) {
+        if (v >= 100) return '$' + v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        if (v >= 1) return '$' + v.toFixed(3);
+        if (v >= 0.01) return '$' + v.toFixed(4);
+        return '$' + v.toFixed(6);
+      }
+
+      function renderTokensAndTotal() {
+        if (!state) return;
+        var u = state.user || {};
+        var tonRate = (COINS_META.find(function (x) { return x.sym === 'TON'; }) || {}).usd || 0.76;
+        var staked = Number(u.staked_ton || 0);
+        var totalUsd = staked * tonRate;
+        COINS_META.forEach(function (c) {
+          totalUsd += Number(u[c.key] || 0) * c.usd;
+        });
+        document.getElementById('tk-total-usd').textContent = totalUsd.toLocaleString('ru-RU', { style: 'currency', currency: 'USD' });
+        var cp = document.querySelector('.tk-chart-price');
+        if (cp) cp.textContent = formatUnitUsd(tonRate);
+        var rowsHtml = COINS_META.map(function (c) {
+          var val = Number(u[c.key] || 0);
+          var fmtVal = c.dec === 0 ? val.toLocaleString() : Number(val.toFixed(Math.min(6, c.dec))).toString();
+          var usdVal = (val * c.usd).toLocaleString(undefined, { maximumFractionDigits: 2 });
+          var chgColor = c.chg.indexOf('-') === 0 ? '#ff6b6b' : '#39cc83';
+          return '<div class="tk-token-row">' +
+            '<div style="display:flex;align-items:center;gap:12px;">' +
+              coinLogoHtml(c) +
+              '<div><div style="font-weight:700;font-size:14px;">' + c.name + '</div><div style="font-size:12px;color:#8994a3;">' + formatUnitUsd(c.usd) + ' <span style="color:' + chgColor + ';font-weight:600;">' + c.chg + '</span></div></div>' +
+            '</div>' +
+            '<div style="text-align:right;"><div style="font-weight:700;font-size:14px;">' + fmtVal + ' ' + c.sym + '</div><div style="font-size:12px;color:#8994a3;">$' + usdVal + '</div></div>' +
+          '</div>';
+        });
+        rowsHtml.push(
+          '<div class="tk-token-row">' +
+            '<div style="display:flex;align-items:center;gap:12px;">' +
+              '<div class="tk-token-ico" style="background:#f59e0b;">★</div>' +
+              '<div><div style="font-weight:700;font-size:14px;">Telegram Stars</div><div style="font-size:12px;color:#8994a3;">STARS</div></div>' +
+            '</div>' +
+            '<div style="text-align:right;"><div style="font-weight:700;font-size:14px;">' + Number(u.stars_balance || 0).toLocaleString() + ' ★</div><div style="font-size:12px;color:#8994a3;">In-app</div></div>' +
+          '</div>'
+        );
+        document.getElementById('tk-tokens').innerHTML = rowsHtml.join('');
+      }
+
+      function render() {
+        if (!state) return;
+        var u = state.user || {};
+        document.getElementById('tk-wallet-name').textContent = u.name || 'dj';
+        document.getElementById('tk-ver').textContent = curVer;
+        document.getElementById('tk-bat-cnt').textContent = u.battery_charges ?? 20;
+        document.getElementById('tk-ton-balance').textContent = Number(u.ton_balance || 0).toLocaleString('ru-RU', { maximumFractionDigits: 4 }) + ' TON доступно';
+        document.getElementById('tk-addr').textContent = u.wallet || 'UQBx9k4m...7f9A';
+        renderTokensAndTotal();
+
+        var box = document.getElementById('tk-right-body');
+        if (curTab === 'collectibles') {
+          var items = [];
+          (state.owned_gifts || []).forEach(function (g) {
+            items.push('<div class="tk-nft-item" onclick="location.href=\'/my/assets\'"><div style="border-radius:10px;padding:6px;background:' + esc(g.backdrop_bg || '#10161f') + ';"><img src="' + esc(g.thumb || '/img/fragment_icon.svg') + '"></div><div style="font-weight:700;font-size:12px;margin-top:6px;">' + esc(g.title) + '</div><div style="font-size:11px;color:#8994a3;">' + esc(g.backdrop || 'Gift NFT') + '</div></div>');
+          });
+          (state.owned_numbers || []).forEach(function (n) {
+            items.push('<a class="tk-nft-item" href="/my/assets"><img src="/img/case-reward-number.png" alt=""><strong>' +
+              esc(n.number) + '</strong><div class="tk-chart-label">Анонимный номер</div></a>');
+          });
+          (state.owned_usernames || []).forEach(function (un) {
+            items.push('<a class="tk-nft-item" href="/my/assets"><img src="/img/case-reward-username.png" alt=""><strong>' +
+              esc(un.name) + '</strong><div class="tk-chart-label">' + esc(un.address) + '</div></a>');
+          });
+          box.innerHTML = items.length ? '<div class="tk-nft-grid">' + items.join('') + '</div>' : '<div class="tk-empty">В кошельке пока нет NFT</div>';
+        } else if (curTab === 'staking') {
+          box.innerHTML = [
+            '<div class="tk-overview" style="padding:18px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">',
+            '  <div><div style="font-size:12px;color:#8994a3;">Tonstakers Liquid Staking</div><div style="font-size:24px;font-weight:700;margin-top:2px;">' + staked.toLocaleString() + ' TON <span style="font-size:13px;color:#39cc83;">4.2% APY</span></div></div>',
+            '  <div style="font-size:13px;color:#8994a3;">Доход в год: <strong style="color:#fff;">~' + Math.round(staked * 0.042) + ' TON</strong></div>',
+            '</div>',
+            '<input type="number" id="tk-stake-amt" class="tk-input" value="500" placeholder="Сумма TON">',
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">',
+            '  <button type="button" id="tk-stake-go" class="tk-btn">Stake TON</button>',
+            '  <button type="button" id="tk-unstake-go" class="tk-btn-sec">Unstake TON</button>',
+            '</div>'
+          ].join('');
+          document.getElementById('tk-stake-go').addEventListener('click', function () {
+            fetch('/api/wallet/stake', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'stake', amount: document.getElementById('tk-stake-amt').value }) })
+              .then(function (r) { return r.json(); }).then(function (res) { if (res.ok) { state = res.state; render(); if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state); } else window.LocalFragmentToast && window.LocalFragmentToast(res.error || 'Ошибка'); });
+          });
+          document.getElementById('tk-unstake-go').addEventListener('click', function () {
+            fetch('/api/wallet/stake', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'unstake', amount: document.getElementById('tk-stake-amt').value }) })
+              .then(function (r) { return r.json(); }).then(function (res) { if (res.ok) { state = res.state; render(); if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state); } else window.LocalFragmentToast && window.LocalFragmentToast(res.error || 'Ошибка'); });
+          });
+        } else if (curTab === 'activity') {
+          var hist = state.history || [];
+          box.innerHTML = '<div class="tk-token-list">' + (hist.length ? hist.map(function (h) {
+            var isPlus = String(h.amount || '').indexOf('+') === 0;
+            return '<div class="tk-token-row"><div><div style="font-weight:600;">' + esc(h.action) + '</div><div style="font-size:12px;color:#8994a3;">' + esc(h.time) + '</div></div><div style="font-weight:700;color:' + (isPlus ? '#39cc83' : '#45aef5') + ';">' + esc(h.amount) + '</div></div>';
+          }).join('') : '<div style="padding:24px;text-align:center;color:#8994a3;">История пуста</div>') + '</div>';
+        } else if (curTab === 'transfer') {
+          box.innerHTML = [
+            '<h3 style="margin:0 0 10px;font-size:16px;font-weight:700;">Send TON</h3>',
+            '<input type="text" id="tk-send-to" class="tk-input" placeholder="Адрес UQ... или @username">',
+            '<input type="number" id="tk-send-amt" class="tk-input" placeholder="Сумма TON" value="100">',
+            '<button type="button" id="tk-send-go" class="tk-btn" style="margin-bottom:20px;">Send TON (Fee ~0.005 TON)</button>',
+            '<h3 style="margin:0 0 10px;font-size:16px;font-weight:700;">Swap (любая крипта ↔ любая крипта)</h3>',
+            '<div style="display:flex;gap:8px;margin-bottom:10px;">',
+            '  <select id="tk-swap-from" class="tk-input" style="margin:0;max-width:130px;"><option value="TON">TON — Toncoin</option><option value="USDT">USDT — Tether USD</option><option value="USDC">USDC — USD Coin</option><option value="BTC">BTC — Bitcoin</option><option value="ETH">ETH — Ethereum</option><option value="SOL">SOL — Solana</option><option value="BNB">BNB — BNB</option><option value="XRP">XRP — XRP</option><option value="ADA">ADA — Cardano</option><option value="DOGE">DOGE — Dogecoin</option><option value="AVAX">AVAX — Avalanche</option><option value="DOT">DOT — Polkadot</option><option value="LINK">LINK — Chainlink</option><option value="MATIC">MATIC — Polygon</option><option value="LTC">LTC — Litecoin</option><option value="UNI">UNI — Uniswap</option><option value="TRX">TRX — TRON</option><option value="SUI">SUI — Sui</option><option value="APT">APT — Aptos</option><option value="ARB">ARB — Arbitrum</option><option value="OP">OP — Optimism</option><option value="NEAR">NEAR — NEAR Protocol</option><option value="ATOM">ATOM — Cosmos</option><option value="SHIB">SHIB — Shiba Inu</option><option value="PEPE">PEPE — Pepe</option><option value="NOT">NOT — Notcoin</option><option value="DOGS">DOGS — DOGS</option><option value="MAJOR">MAJOR — Major</option><option value="HMSTR">HMSTR — Hamster Kombat</option><option value="CATI">CATI — Catizen</option><option value="STON">STON — STON.fi</option><option value="GRAM">GRAM — Gram</option></select>',
+            '  <input type="number" id="tk-swap-amt" class="tk-input" value="10" step="any" style="margin:0;">',
+            '  <select id="tk-swap-to" class="tk-input" style="margin:0;max-width:130px;"><option value="TON">TON — Toncoin</option><option value="USDT" selected>USDT — Tether USD</option><option value="USDC">USDC — USD Coin</option><option value="BTC">BTC — Bitcoin</option><option value="ETH">ETH — Ethereum</option><option value="SOL">SOL — Solana</option><option value="BNB">BNB — BNB</option><option value="XRP">XRP — XRP</option><option value="ADA">ADA — Cardano</option><option value="DOGE">DOGE — Dogecoin</option><option value="AVAX">AVAX — Avalanche</option><option value="DOT">DOT — Polkadot</option><option value="LINK">LINK — Chainlink</option><option value="MATIC">MATIC — Polygon</option><option value="LTC">LTC — Litecoin</option><option value="UNI">UNI — Uniswap</option><option value="TRX">TRX — TRON</option><option value="SUI">SUI — Sui</option><option value="APT">APT — Aptos</option><option value="ARB">ARB — Arbitrum</option><option value="OP">OP — Optimism</option><option value="NEAR">NEAR — NEAR Protocol</option><option value="ATOM">ATOM — Cosmos</option><option value="SHIB">SHIB — Shiba Inu</option><option value="PEPE">PEPE — Pepe</option><option value="NOT">NOT — Notcoin</option><option value="DOGS">DOGS — DOGS</option><option value="MAJOR">MAJOR — Major</option><option value="HMSTR">HMSTR — Hamster Kombat</option><option value="CATI">CATI — Catizen</option><option value="STON">STON — STON.fi</option><option value="GRAM">GRAM — Gram</option></select>',
+            '</div>',
+            '<button type="button" id="tk-swap-go" class="tk-btn">Swap Instant</button>'
+          ].join('');
+          document.getElementById('tk-send-go').addEventListener('click', function () {
+            fetch('/api/wallet/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: document.getElementById('tk-send-to').value, amount: document.getElementById('tk-send-amt').value }) })
+              .then(function (r) { return r.json(); }).then(function (res) { if (res.ok) { state = res.state; render(); if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state); window.LocalFragmentToast && window.LocalFragmentToast('Отправлено!'); } else window.LocalFragmentToast && window.LocalFragmentToast(res.error || 'Ошибка'); });
+          });
+          document.getElementById('tk-swap-go').addEventListener('click', function () {
+            fetch('/api/wallet/swap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: document.getElementById('tk-swap-from').value, to: document.getElementById('tk-swap-to').value, amount: document.getElementById('tk-swap-amt').value }) })
+              .then(function (r) { return r.json(); }).then(function (res) { if (res.ok) { state = res.state; render(); if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state); window.LocalFragmentToast && window.LocalFragmentToast('Обмен выполнен!'); } else window.LocalFragmentToast && window.LocalFragmentToast(res.error || 'Ошибка'); });
+          });
+        } else {
+          box.innerHTML = '<div class="tk-nft-grid">' +
+            '<a href="/" class="tk-nft-item" style="text-decoration:none;color:#fff;padding:18px;"><div style="font-size:28px;">💎</div><div style="font-weight:700;margin-top:6px;">Fragment</div><div style="font-size:11px;color:#8994a3;">Usernames &amp; +888</div></a>' +
+            '<a href="/cases" class="tk-nft-item" style="text-decoration:none;color:#fff;padding:18px;"><div style="font-size:28px;">🎁</div><div style="font-weight:700;margin-top:6px;">Cases</div><div style="font-size:11px;color:#8994a3;">1/1 Exclusive Drops</div></a>' +
+            '<a href="/messages" class="tk-nft-item" style="text-decoration:none;color:#fff;padding:18px;"><div style="font-size:28px;">💬</div><div style="font-weight:700;margin-top:6px;">Messenger</div><div style="font-size:11px;color:#8994a3;">Telegram Chat</div></a>' +
+            '<a href="/farm" class="tk-nft-item" style="text-decoration:none;color:#fff;padding:18px;"><div style="font-size:28px;">⚡</div><div style="font-weight:700;margin-top:6px;">TON Miner</div><div style="font-size:11px;color:#8994a3;">Tap &amp; Earn</div></a>' +
+          '</div>';
+        }
+      }
+
+      function switchTab(tabName) {
+        curTab = tabName;
+        document.querySelectorAll('.tk-tab').forEach(function (x) {
+          var active = x.dataset.tab === tabName;
+          x.classList.toggle('active', active);
+          x.setAttribute('aria-pressed', active);
+        });
+        render();
+      }
+
+      document.querySelectorAll('.tk-tab').forEach(function (t) {
+        t.addEventListener('click', function () { switchTab(t.getAttribute('data-tab')); });
+      });
+
+      document.querySelectorAll('.tk-act').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var a = btn.getAttribute('data-action');
+          if (a === 'send' || a === 'swap') {
+            switchTab('transfer');
+            document.getElementById(a === 'send' ? 'tk-send-to' : 'tk-swap-amt')?.focus();
+          }
+          else if (a === 'stake') {
+            switchTab('staking');
+            document.getElementById('tk-stake-amt')?.focus();
+          }
+          else if (a === 'receive') {
+            var addr = document.getElementById('tk-addr').textContent;
+            document.getElementById('tk-modal-title').textContent = 'Receive TON';
+            var mb = document.getElementById('tk-modal-body');
+            mb.innerHTML = '<div id="tk-qr" style="background:#fff;padding:12px;border-radius:16px;display:inline-block;margin-bottom:14px;"></div>' +
+              '<div style="font-family:monospace;font-size:13px;background:#10161f;padding:10px;border-radius:10px;margin-bottom:12px;word-break:break-all;">' + esc(addr) + '</div>' +
+              '<button type="button" class="tk-btn" id="tk-copy-qr">Copy Address</button>';
+            if (window.QRCodeStyling) {
+              var qr = new QRCodeStyling({ width: 190, height: 190, data: 'ton://transfer/' + addr, dotsOptions: { color: '#10161f', type: 'rounded' }, backgroundOptions: { color: '#ffffff' } });
+              qr.append(document.getElementById('tk-qr'));
+            }
+            document.getElementById('tk-copy-qr').addEventListener('click', function () {
+              if (!navigator.clipboard) return;
+              navigator.clipboard.writeText(addr).then(() => { this.textContent = 'Copied ✓'; })
+                .catch(() => { this.textContent = 'Copy failed'; });
+            });
+            document.getElementById('tk-modal').showModal();
+          }
+        });
+      });
+
+      document.getElementById('tk-wallet-pill').addEventListener('click', function () {
+        curVer = curVer === 'v4R2' ? 'W5' : 'v4R2';
+        render();
+      });
+
+      document.getElementById('tk-battery-btn').addEventListener('click', function () {
+        window.LocalFragmentConfirm('Tonkeeper Battery', 'Пополнить +250 зарядов за 5 TON?').then(function (ok) {
+          if (!ok) return;
+          fetch('/api/wallet/battery', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+            .then(function (r) { return r.json(); }).then(function (res) {
+              if (res.ok) { state = res.state; render(); if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state); window.LocalFragmentToast && window.LocalFragmentToast('Battery пополнен!'); }
+              else window.LocalFragmentToast && window.LocalFragmentToast(res.error || 'Ошибка');
+            });
+        });
+      });
+
+      document.getElementById('tk-lock-btn')?.addEventListener('click', function () {
+        document.getElementById('tk-modal-title').textContent = 'Tonkeeper PIN Lock';
+        document.getElementById('tk-modal-body').innerHTML = '<div style="color:#8994a3;font-size:13px;margin-bottom:12px;">Введите демонстрационный PIN 0000</div><input type="password" id="tk-pin-inp" maxlength="4" class="tk-input" style="text-align:center;font-size:22px;letter-spacing:8px;" placeholder="PIN"><button type="button" class="tk-btn" id="tk-pin-go">Unlock</button>';
+        document.getElementById('tk-pin-go').addEventListener('click', function () {
+          if (document.getElementById('tk-pin-inp').value === '0000') document.getElementById('tk-modal').close();
+          else window.LocalFragmentToast && window.LocalFragmentToast('Неверный PIN');
+        });
+        document.getElementById('tk-modal').showModal();
+      });
+      document.getElementById('tk-seed-btn').addEventListener('click', function () {
+        document.getElementById('tk-modal-title').textContent = 'Recovery phrase · Demo';
+        document.getElementById('tk-modal-body').innerHTML =
+          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:left;font-size:12px;background:#10161f;padding:12px;border-radius:12px;margin-bottom:12px;">' +
+          '1. crystal 2. shard 3. void 4. nebula 5. onyx 6. cyber 7. velvet 8. prism 9. astral 10. aurora 11. liquid 12. diamond 13. phantom 14. solaris 15. emerald 16. beacon 17. vector 18. cipher 19. orbital 20. zenith 21. matrix 22. vortex 23. quantum 24. ton' +
+          '</div><button type="button" class="tk-btn" onclick="document.getElementById(\'tk-modal\').close()">Close</button>';
+        document.getElementById('tk-modal').showModal();
+      });
+
+      document.getElementById('tk-addr').addEventListener('click', function () {
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(this.textContent).then(function () { window.LocalFragmentToast && window.LocalFragmentToast('Адрес скопирован'); })
+          .catch(function () { window.LocalFragmentToast && window.LocalFragmentToast('Не удалось скопировать адрес'); });
+      });
+
+      function pollRates() {
+        fetch('/api/rates').then(function (r) { return r.json(); }).then(function (res) {
+          if (!res.ok) return;
+          var r = res.rates || {}, ch = res.changes || {};
+          COINS_META.forEach(function (c) {
+            if (r[c.sym] != null) c.usd = r[c.sym];
+            if (ch[c.sym] != null) {
+              var pct = Number(ch[c.sym]);
+              c.chg = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+            }
+          });
+          renderTokensAndTotal();
+        }).catch(function () {});
+      }
+
+      fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
+        state = s;
+        render();
+        pollRates();
+      });
+      setInterval(pollRates, 15000);
+    })();
+  </script>
+</body>
+</html>
