@@ -894,7 +894,7 @@
         }
         document.getElementById('prof-username').textContent = u.username || '@user';
         var mainU = (u.username || '').toLowerCase();
-        var extraUnames = unames.filter(function (x) { return (x.name || '').toLowerCase() !== mainU; }).map(function (x) { return x.name; });
+        var extraUnames = (st.hide_usernames || u.hide_usernames) ? [] : unames.filter(function (x) { return !x.hidden && (x.name || '').toLowerCase() !== mainU; }).map(function (x) { return x.name; });
         var nftUBox = document.getElementById('prof-nft-usernames');
         if (nftUBox) {
           if (extraUnames.length) {
