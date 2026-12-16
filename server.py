@@ -523,6 +523,7 @@ def chat_view(chat, uid, users):
                 'avatar': disp_name[:2].upper(),
                 'avatar_image': peer_u.get('avatar_image', ''),
                 'avatar_emoji': peer_u.get('avatar_emoji', ''),
+                'verified': peer['username'].lower() in CREATOR_USERNAMES,
                 'online': is_on,
                 'status': st_txt}
     if chat.get('type') == 'group':
@@ -545,6 +546,7 @@ def chat_view(chat, uid, users):
                 'online': presence_info(mid)[0],
                 'status_text': presence_info(mid)[1],
                 'is_admin': uname.lower() in CREATOR_USERNAMES,
+                'is_creator': uname.lower() in CREATOR_USERNAMES,
                 'is_muted': uname.lower() in muted_set,
             })
         gid_num = -1002245194617 if chat.get('id') == COMMUNITY_CHAT_ID else -1001000000000 - (abs(hash(chat.get('id', ''))) % 900000000)

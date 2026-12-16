@@ -1214,7 +1214,7 @@
                 return '<a href="/u/' + encodeURIComponent(mp.username.replace(/^@/, '')) + '" class="tg-grp-member">' +
                   '<span style="display:flex;align-items:center;gap:9px;min-width:0;">' +
                     '<span class="tg-ava" style="width:36px;height:36px;font-size:13px;background:' + avaGradient(mp.name) + ';flex-shrink:0;">' + avHtml + '</span>' +
-                    '<span style="min-width:0;"><div style="font-size:13.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(mp.name) + '</div>' +
+                    '<span style="min-width:0;"><div style="font-size:13.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(mp.name) + ((mp.is_creator || mp.is_admin) ? BOT_VERIFIED_SVG : '') + '</div>' +
                     '<div style="font-size:11.5px;color:' + (mp.online ? '#54b2ff' : '#8e9fb2') + ';">' + esc(stTxt) + '</div></span>' +
                   '</span>' +
                   (mp.is_muted ? '<span class="tg-mute-tag">Muted</span>' : (mp.is_admin ? '<span class="tg-adm-tag">Admin</span>' : '')) +
