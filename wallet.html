@@ -363,7 +363,7 @@
       function render() {
         if (!state) return;
         var u = state.user || {};
-        document.getElementById('tk-wallet-name').textContent = u.name || 'dj';
+        document.getElementById('tk-wallet-name').textContent = u.name || 'Wallet';
         document.getElementById('tk-ver').textContent = curVer;
         document.getElementById('tk-bat-cnt').textContent = u.battery_charges ?? 20;
         document.getElementById('tk-ton-balance').textContent = Number(u.ton_balance || 0).toLocaleString('ru-RU', { maximumFractionDigits: 4 }) + ' TON доступно';

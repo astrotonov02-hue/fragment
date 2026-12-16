@@ -111,7 +111,7 @@
             : '<button type="button" class="btn btn-primary btn-sm js-p2p-buy" data-id="' + esc(l.id) + '">Купить</button>';
           return '<div class="mkt-card">' + art +
             '<div style="font-weight:700;font-size:15px;">' + esc(l.title) + '</div>' +
-            '<div style="font-size:12px;color:#8c9aa9;">Продавец: ' + esc(l.seller || '@dj') + '</div>' +
+            '<div style="font-size:12px;color:#8c9aa9;">Продавец: ' + esc(l.seller || '@user') + '</div>' +
             (l.collection_floor == null ? '' : '<div style="font-size:12px;color:#8c9aa9;">Коллекция от ' +
               Number(l.collection_floor).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' TON</div>') +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;">' +

@@ -678,6 +678,29 @@
     }
     .tg-stk-btn:hover { background: rgba(84,178,255,0.18); border-color: #54b2ff; }
     .tg-stk-btn img { width: 48px; height: 48px; object-fit: contain; }
+    .tg-msg-voice {
+      display: flex; align-items: center; gap: 10px; min-width: 210px; padding: 4px 2px;
+    }
+    .tg-voice-play {
+      width: 36px; height: 36px; border-radius: 50%; border: 0; flex-shrink: 0;
+      background: #4ca6ff; color: #fff; font-size: 13px; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .tg-voice-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .tg-voice-bar { height: 4px; border-radius: 99px; background: rgba(255,255,255,0.18); overflow: hidden; }
+    .tg-voice-fill { height: 100%; width: 0%; background: #54b2ff; transition: width 0.1s linear; }
+    .tg-voice-dur { font-size: 11px; color: #a7bacd; }
+    .tg-msg-circle-wrap { position: relative; width: 190px; height: 190px; border-radius: 50%; overflow: hidden; border: 2.5px solid rgba(84,178,255,0.55); box-shadow: 0 8px 24px rgba(0,0,0,0.45); cursor: pointer; background: #000; }
+    .tg-msg-circle { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tg-circle-badge { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 99px; background: rgba(0,0,0,0.62); color: #fff; font-size: 11px; font-weight: 600; pointer-events: none; }
+    .tg-rec-bar { display: none; align-items: center; gap: 10px; padding: 8px 14px; background: rgba(18,28,42,0.96); border-top: 1px solid rgba(255,255,255,0.08); }
+    .tg-rec-bar.open { display: flex; }
+    .tg-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff4b55; animation: tgGiftBounce 1s infinite; flex-shrink: 0; }
+    .tg-rec-preview { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid #54b2ff; display: none; background: #000; }
+    .tg-rec-timer { font-weight: 700; color: #fff; font-size: 13px; flex: 1; }
+    .tg-rec-btn { border: 0; border-radius: 10px; padding: 7px 12px; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+    .tg-rec-cancel { background: rgba(255,255,255,0.1); color: #c7d5e2; }
+    .tg-rec-send { background: #3694f5; color: #fff; }
     .tg-msg-photo {
       display: block; max-width: min(270px, 68vw); max-height: 300px;
       border-radius: 12px; object-fit: cover; margin-bottom: 4px; cursor: pointer;
@@ -770,8 +793,8 @@
         <div class="tg-chat-list" id="chat-list"><div class="tg-chat-list-empty">Загружаем чаты…</div></div>
         <div class="tg-account-bar">
           <button type="button" class="tg-account" id="btn-switch-acc" title="Сменить аккаунт">
-            <span id="rail-me-btn" aria-hidden="true">DJ</span>
-            <span class="tg-account-name" id="tg-account-name">@dj</span>
+            <span id="rail-me-btn" aria-hidden="true">...</span>
+            <span class="tg-account-name" id="tg-account-name">...</span>
             <span aria-hidden="true">▾</span>
           </button>
           <a class="tg-account-profile" href="/my/assets">Профиль</a>
@@ -827,6 +850,14 @@
           <button type="button" id="reply-cancel" class="tg-icon-btn" style="width:28px;height:28px;">✕</button>
         </div>
 
+        <div class="tg-rec-bar" id="rec-bar">
+          <span class="tg-rec-dot"></span>
+          <video id="rec-preview" class="tg-rec-preview" muted playsinline autoplay></video>
+          <span class="tg-rec-timer" id="rec-timer">Запись 0:00</span>
+          <button type="button" class="tg-rec-btn tg-rec-cancel" id="rec-cancel">Отмена</button>
+          <button type="button" class="tg-rec-btn tg-rec-send" id="rec-send">Отправить</button>
+        </div>
+
         <div class="tg-compose"><div class="tg-compose-inner">
           <input type="file" id="msg-photo-input" accept="image/*" style="display:none !important;">
           <button type="button" id="btn-share-asset" class="tg-icon-btn" title="Прикрепить фото или актив" aria-label="Прикрепить фото или актив">
@@ -842,6 +873,12 @@
             <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>
           </button>
           </div>
+          <button type="button" id="btn-rec-voice" class="tg-icon-btn" title="Голосовое сообщение" aria-label="Голосовое сообщение">
+            <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a1 1 0 1 1 2 0 7 7 0 0 1-6 6.93V21h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-3.07A7 7 0 0 1 5 11a1 1 0 1 1 2 0 5 5 0 0 0 10 0Z"/></svg>
+          </button>
+          <button type="button" id="btn-rec-circle" class="tg-icon-btn" title="Кружок (видеосообщение)" aria-label="Кружок">
+            <svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Zm0 2.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>
+          </button>
           <button type="button" id="btn-send-msg" class="tg-send" title="Отправить (Enter)" aria-label="Отправить сообщение">
             <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
           </button>
@@ -869,7 +906,7 @@
   <script src="/js/local-clone.js"></script>
   <script>
     (function () {
-      var myUser = localStorage.getItem('tg_messenger_me') || '@dj';
+      var myUser = localStorage.getItem('tg_messenger_me') || '';
       var activeChatId = 'dealer_bot';
       var folderFilter = 'all';
       var dataCache = null;
@@ -1563,7 +1600,9 @@
               (m.sticker ? '<img class="tg-msg-sticker" src="' + esc(m.sticker) + '" alt="Sticker" loading="lazy">' : '') +
               (m.gif ? '<div class="tg-msg-gif-wrap"><img class="tg-msg-photo js-photo-zoom" src="' + esc(m.gif) + '" alt="GIF" loading="lazy"><span class="tg-msg-gif-badge">GIF</span></div>' : '') +
               (m.image ? '<img class="tg-msg-photo js-photo-zoom" src="' + esc(m.image) + '" alt="Фото" loading="lazy">' : '') +
-              ((m.sticker || m.gif || (m.image && (m.text === '📷 Фото' || m.text === 'Фото'))) ? '' : '<span style="white-space:pre-line;">' + renderAppleEmojis(m.text, bigEmoji) + '</span>') +
+              (m.circle ? '<div class="tg-msg-circle-wrap js-circle-toggle"><video class="tg-msg-circle" src="' + esc(m.circle) + '" playsinline loop></video><span class="tg-circle-badge">▶ ' + esc(m.duration || 'Кружок') + '</span></div>' : '') +
+              (m.voice ? '<div class="tg-msg-voice"><button type="button" class="tg-voice-play js-voice-play">▶</button><div class="tg-voice-body"><div class="tg-voice-bar"><div class="tg-voice-fill"></div></div><span class="tg-voice-dur">ГС ' + esc(m.duration || '') + '</span></div><audio src="' + esc(m.voice) + '" preload="metadata"></audio></div>' : '') +
+              ((m.sticker || m.gif || m.voice || m.circle || (m.image && (m.text === '📷 Фото' || m.text === 'Фото'))) ? '' : '<span style="white-space:pre-line;">' + renderAppleEmojis(m.text, bigEmoji) + '</span>') +
               cardHtml + galleryHtml + btnsHtml + rxHtml +
               '<span class="tg-msg-foot">' + (m.edited ? 'ред. ' : '') + esc(m.time) + (isMe ? ' <span class="tg-checks" aria-label="Отправлено">✓</span>' : '') + '</span>' +
             '</div>' +
@@ -1717,6 +1756,122 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'typing', me: myUser, chat_id: activeChatId })
         }).catch(function () {});
+      });
+
+      document.getElementById('msg-input').addEventListener('paste', function (e) {
+        var items = (e.clipboardData && e.clipboardData.items) || [];
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.indexOf('image/') === 0) {
+            e.preventDefault();
+            var blob = items[i].getAsFile();
+            if (!blob || !activeChatId) return;
+            var fr = new FileReader();
+            fr.onload = function () {
+              var im = new Image();
+              im.onload = function () {
+                var maxS = 1080, w = im.width, h = im.height;
+                if (w > maxS || h > maxS) { var k = maxS / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+                var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+                cv.getContext('2d').drawImage(im, 0, 0, w, h);
+                var outUrl = cv.toDataURL('image/jpeg', 0.85);
+                if (outUrl.length > 430000) outUrl = cv.toDataURL('image/jpeg', 0.65);
+                var tmpId = optimisticAppendMsg({ text: 'Фото', image: outUrl });
+                fetch('/api/messenger', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'send', me: myUser, chat_id: activeChatId, text: 'Фото', image: outUrl })
+                }).then(function (r) { return r.json(); }).then(function (res) {
+                  if (res && res.ok && res.message) reconcileOptimisticMsg(tmpId, res.message);
+                  else poll();
+                }).catch(function () { poll(); });
+              };
+              im.src = fr.result;
+            };
+            fr.readAsDataURL(blob);
+            return;
+          }
+        }
+      });
+
+      var activeRec = null, activeStream = null, recChunks = [], recMode = '', recTimerIv = null, recSecs = 0;
+      function fmtDur(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+      function stopMediaStream() {
+        clearInterval(recTimerIv); recTimerIv = null;
+        if (activeStream) { activeStream.getTracks().forEach(function (t) { t.stop(); }); activeStream = null; }
+        document.getElementById('rec-bar').classList.remove('open');
+        var pv = document.getElementById('rec-preview'); pv.srcObject = null; pv.style.display = 'none';
+      }
+      function startRec(mode) {
+        if (activeRec || !activeChatId) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { notify('Запись не поддерживается браузером'); return; }
+        recMode = mode; recChunks = []; recSecs = 0;
+        var cons = mode === 'circle' ? { audio: true, video: { width: 320, height: 320, facingMode: 'user' } } : { audio: true };
+        navigator.mediaDevices.getUserMedia(cons).then(function (stream) {
+          activeStream = stream;
+          var bar = document.getElementById('rec-bar'); bar.classList.add('open');
+          var pv = document.getElementById('rec-preview');
+          if (mode === 'circle') { pv.srcObject = stream; pv.style.display = 'block'; }
+          document.getElementById('rec-timer').textContent = (mode === 'circle' ? 'Кружок ' : 'ГС ') + '0:00';
+          recTimerIv = setInterval(function () {
+            recSecs++;
+            document.getElementById('rec-timer').textContent = (recMode === 'circle' ? 'Кружок ' : 'ГС ') + fmtDur(recSecs);
+            if (recSecs >= 25) document.getElementById('rec-send').click();
+          }, 1000);
+          var mime = mode === 'circle' ? (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm') : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+          activeRec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 350000, audioBitsPerSecond: 48000 }) : new MediaRecorder(stream);
+          activeRec.ondataavailable = function (ev) { if (ev.data && ev.data.size) recChunks.push(ev.data); };
+          activeRec.start(250);
+        }).catch(function () { notify('Нет доступа к микрофону/камере'); });
+      }
+      document.getElementById('btn-rec-voice').addEventListener('click', function () { startRec('voice'); });
+      document.getElementById('btn-rec-circle').addEventListener('click', function () { startRec('circle'); });
+      document.getElementById('rec-cancel').addEventListener('click', function () {
+        if (activeRec) { activeRec.onstop = null; try { activeRec.stop(); } catch (_) {} activeRec = null; }
+        stopMediaStream();
+      });
+      document.getElementById('rec-send').addEventListener('click', function () {
+        if (!activeRec) return;
+        var rec = activeRec, mode = recMode, dur = fmtDur(Math.max(1, recSecs)); activeRec = null;
+        rec.onstop = function () {
+          var blob = new Blob(recChunks, { type: mode === 'circle' ? 'video/webm' : 'audio/webm' });
+          stopMediaStream();
+          var rd = new FileReader();
+          rd.onload = function () {
+            var pl = { action: 'send', me: myUser, chat_id: activeChatId, duration: dur };
+            if (mode === 'circle') { pl.text = 'Видеосообщение'; pl.circle = rd.result; }
+            else { pl.text = 'Голосовое сообщение'; pl.voice = rd.result; }
+            var tmpId = optimisticAppendMsg(pl);
+            fetch('/api/messenger', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(pl)
+            }).then(function (r) { return r.json(); }).then(function (res) {
+              if (res && res.ok && res.message) reconcileOptimisticMsg(tmpId, res.message);
+              else poll();
+            }).catch(function () { poll(); });
+          };
+          rd.readAsDataURL(blob);
+        };
+        try { rec.stop(); } catch (_) { stopMediaStream(); }
+      });
+      document.getElementById('tg-feed').addEventListener('click', function (e) {
+        var vp = e.target.closest('.js-voice-play');
+        if (vp) {
+          var box = vp.closest('.tg-msg-voice'), au = box && box.querySelector('audio'), fill = box && box.querySelector('.tg-voice-fill');
+          if (!au) return;
+          if (au.paused) {
+            document.querySelectorAll('.tg-msg-voice audio').forEach(function (x) { if (x !== au) { x.pause(); var b = x.closest('.tg-msg-voice').querySelector('.js-voice-play'); if (b) b.textContent = '▶'; } });
+            au.play(); vp.textContent = '⏸';
+            au.ontimeupdate = function () { if (fill && au.duration) fill.style.width = Math.min(100, (au.currentTime / au.duration) * 100) + '%'; };
+            au.onended = function () { vp.textContent = '▶'; if (fill) fill.style.width = '0%'; };
+          } else { au.pause(); vp.textContent = '▶'; }
+          return;
+        }
+        var cw = e.target.closest('.js-circle-toggle');
+        if (cw) {
+          var vid = cw.querySelector('video'), bdg = cw.querySelector('.tg-circle-badge');
+          if (!vid) return;
+          if (vid.paused) { vid.play(); if (bdg) bdg.style.opacity = '0.25'; }
+          else { vid.pause(); if (bdg) bdg.style.opacity = '1'; }
+        }
       });
 
       document.getElementById('msg-input').addEventListener('keydown', function (e) {

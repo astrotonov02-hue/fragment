@@ -778,6 +778,14 @@
       '      <button type="button" id="lf-auth-reveal" aria-label="Показать пароль" aria-pressed="false">Показать</button>',
       '    </div>',
       '  </div>',
+      '  <div class="lf-auth-field" id="lf-auth-captcha-wrap" hidden>',
+      '    <label for="lf-auth-captcha">Проверка (капча)</label>',
+      '    <div style="display:flex;gap:8px;align-items:center;">',
+      '      <img id="lf-auth-captcha-img" alt="Капча" style="height:40px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);">',
+      '      <button type="button" id="lf-auth-captcha-ref" title="Обновить" style="height:40px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.06);color:#d7e4f2;cursor:pointer;">↻</button>',
+      '      <input id="lf-auth-captcha" name="captcha_answer" inputmode="numeric" placeholder="Ответ" autocomplete="off" style="flex:1;min-width:70px;">',
+      '    </div>',
+      '  </div>',
       '  <div class="lf-auth-bonus" id="lf-auth-bonus" hidden><span>Стартовый баланс</span><strong>+1 TON</strong></div>',
       '  <p class="lf-auth-error" id="lf-auth-err" role="alert"></p>',
       '  <button type="submit" class="lf-auth-submit" id="lf-auth-go"></button>',
@@ -801,6 +809,17 @@
     var reveal = dialog.querySelector('#lf-auth-reveal');
     var submit = dialog.querySelector('#lf-auth-go');
     var error = dialog.querySelector('#lf-auth-err');
+    var capWrap = dialog.querySelector('#lf-auth-captcha-wrap');
+    var capImg = dialog.querySelector('#lf-auth-captcha-img');
+    var capRef = dialog.querySelector('#lf-auth-captcha-ref');
+    var capInput = dialog.querySelector('#lf-auth-captcha');
+    var capId = '';
+    function loadCaptcha() {
+      fetch('/api/auth/captcha').then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.ok) { capId = d.captcha_id; capImg.src = d.image; capInput.value = ''; }
+      }).catch(function () {});
+    }
+    capRef.onclick = loadCaptcha;
 
     function showPassword(visible) {
       password.type = visible ? 'text' : 'password';
@@ -816,6 +835,9 @@
       loginTab.setAttribute('aria-pressed', tab === 'login');
       registerTab.setAttribute('aria-pressed', registering);
       nameWrap.hidden = !registering;
+      capWrap.hidden = !registering;
+      capInput.required = registering;
+      if (registering && !capId) loadCaptcha();
       bonus.hidden = !registering;
       userWrap.hidden = !(registering || migrating);
       username.required = !userWrap.hidden;
@@ -862,7 +884,11 @@
       if (submit.disabled) return;
       var payload = { phone: phone.value.trim(), password: password.value };
       if (tab !== 'login') payload.username = username.value.trim();
-      if (tab === 'register') payload.name = form.elements.name.value.trim();
+      if (tab === 'register') {
+        payload.name = form.elements.name.value.trim();
+        payload.captcha_id = capId;
+        payload.captcha_answer = capInput.value.trim();
+      }
       error.textContent = '';
       if (tab === 'register' && payload.password.length < 4) {
         error.textContent = 'Пароль должен содержать минимум 4 символа.';
@@ -879,6 +905,7 @@
       }).then(function (response) { return response.json(); }).then(function (result) {
         if (!result.ok) {
           error.textContent = result.error || 'Ошибка авторизации';
+          if (tab === 'register') loadCaptcha();
           return;
         }
         entered = true;

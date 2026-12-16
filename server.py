@@ -1337,6 +1337,39 @@ def _grant_cow_reward(state, game, reward, now):
     return reward['label']
 
 
+CAPTCHA_STORE = {}
+
+
+def _make_captcha():
+    import base64
+    now_ts = time.time()
+    for k in [k for k, v in list(CAPTCHA_STORE.items()) if v[1] < now_ts]:
+        CAPTCHA_STORE.pop(k, None)
+    if len(CAPTCHA_STORE) > 500:
+        CAPTCHA_STORE.clear()
+    a = random.randint(2, 19)
+    b = random.randint(2, 15)
+    ans = str(a + b)
+    cid = uuid.uuid4().hex
+    CAPTCHA_STORE[cid] = (ans, now_ts + 300)
+    expr = f'{a} + {b} = ?'
+    lines = []
+    for _ in range(5):
+        x1, y1 = random.randint(0, 160), random.randint(0, 44)
+        x2, y2 = random.randint(0, 160), random.randint(0, 44)
+        lines.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="rgba(90,167,255,0.28)" stroke-width="1.4"/>')
+    chars = []
+    cx = 16
+    for ch in expr:
+        rot = random.randint(-12, 12)
+        cy = random.randint(26, 33)
+        chars.append(f'<text x="{cx}" y="{cy}" transform="rotate({rot} {cx} {cy})" fill="#e8f2ff" font-family="monospace" font-size="20" font-weight="800">{ch}</text>')
+        cx += 14 if ch != ' ' else 8
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="44" viewBox="0 0 160 44"><rect width="160" height="44" rx="8" fill="#101824"/>{"".join(lines)}{"".join(chars)}</svg>'
+    b64 = base64.b64encode(svg.encode('utf-8')).decode('ascii')
+    return cid, 'data:image/svg+xml;base64,' + b64
+
+
 class FragmentHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -1574,6 +1607,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 'chats_count': len(db.shared_chats_for(auth_user['id'])),
             })
 
+        if path == '/api/auth/captcha':
+            cid, img_uri = _make_captcha()
+            return self.send_json(200, {'ok': True, 'captcha_id': cid, 'image': img_uri})
+
         if path == '/api/profile':
             qs = urllib.parse.parse_qs(parsed.query)
             target_u = '@' + (qs.get('username', [''])[0] or '').strip().lstrip('@')
@@ -1779,6 +1816,11 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(400, {'ok': False, 'error': 'Invalid JSON'})
 
         if path == '/api/auth/register':
+            cap_id = str(payload.get('captcha_id') or '').strip()
+            cap_ans = str(payload.get('captcha_answer') or '').strip()
+            cap_rec = CAPTCHA_STORE.pop(cap_id, None) if cap_id else None
+            if not cap_rec or cap_rec[1] < time.time() or cap_ans != cap_rec[0]:
+                return self.send_json(400, {'ok': False, 'error': 'Неверный ответ капчи'})
             raw_u = str(payload.get('username') or '').strip()
             uname = '@' + raw_u.lstrip('@')
             name = str(payload.get('name') or uname.lstrip('@')).strip() or uname.lstrip('@')
@@ -2155,10 +2197,17 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 gif = payload.get('gif')
                 if not (isinstance(gif, str) and (gif.startswith('data:image/') or gif.startswith('/')) and len(gif) <= 900000):
                     gif = None
-                if not text and not img and not sticker and not gif:
+                voice = payload.get('voice')
+                if not (isinstance(voice, str) and voice.startswith('data:audio/') and len(voice) <= 1800000):
+                    voice = None
+                circle = payload.get('circle')
+                if not (isinstance(circle, str) and circle.startswith('data:video/') and len(circle) <= 2600000):
+                    circle = None
+                duration = str(payload.get('duration') or '')[:12] if (voice or circle) else ''
+                if not text and not img and not sticker and not gif and not voice and not circle:
                     return self.send_json(400, {'ok': False, 'error': 'Empty'})
                 if not text:
-                    text = 'Стикер' if sticker else ('GIF' if gif else 'Фото')
+                    text = 'Стикер' if sticker else ('GIF' if gif else ('Голосовое сообщение' if voice else ('Видеосообщение' if circle else 'Фото')))
                 shared = db.get_shared_chat(chat_id)
                 if shared and auth_user['id'] in shared.get('member_ids', []):
                     if state['user']['username'].lower() in [m.lower() for m in shared.get('muted', [])]:
@@ -2177,6 +2226,12 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                         msg['sticker'] = sticker
                     if gif:
                         msg['gif'] = gif
+                    if voice:
+                        msg['voice'] = voice
+                        if duration: msg['duration'] = duration
+                    if circle:
+                        msg['circle'] = circle
+                        if duration: msg['duration'] = duration
                     if payload.get('reply_to'):
                         msg['reply_to'] = payload['reply_to']
                     if payload.get('card'):
@@ -2204,6 +2259,12 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                             msg['sticker'] = sticker
                         if gif:
                             msg['gif'] = gif
+                        if voice:
+                            msg['voice'] = voice
+                            if duration: msg['duration'] = duration
+                        if circle:
+                            msg['circle'] = circle
+                            if duration: msg['duration'] = duration
                         if payload.get('card'):
                             msg['card'] = payload['card']
                         c['messages'].append(msg)
