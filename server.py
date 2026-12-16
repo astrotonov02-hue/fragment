@@ -451,6 +451,21 @@ def merge_defaults(state):
                 message['from'] = chat.get('username', '')
             message.setdefault('from_name', chat['title'] if message['from'] != state['user']['username']
                                else state['user']['name'])
+    taken_u_clean = {str(x.get('name') or '').lower() for x in state.get('owned_usernames', [])}
+    for u_ent in state.get('owned_usernames', []):
+        nm = str(u_ent.get('name') or '')
+        if re.fullmatch(r'@(?:tag|up)[0-9a-f]{6,10}', nm.lower()):
+            fresh_u = pick_rare_nft_username(taken_u_clean)
+            taken_u_clean.add(fresh_u.lower())
+            u_ent['name'] = fresh_u
+            u_ent['address'] = fresh_u.lstrip('@') + '.t.me'
+    for lst_ent in state.get('listings', []):
+        if lst_ent.get('kind') == 'username':
+            lt = str(lst_ent.get('title') or '')
+            if re.fullmatch(r'@(?:tag|up)[0-9a-f]{6,10}', lt.lower()):
+                fresh_u = pick_rare_nft_username(taken_u_clean)
+                taken_u_clean.add(fresh_u.lower())
+                lst_ent['title'] = fresh_u
     state['regular_gifts'] = regular_gift_inventory(state)
     update_gift_valuations(state)
     update_issued_identifiers(state, include_history=migrate_identifiers)
