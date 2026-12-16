@@ -484,6 +484,8 @@
               '<div class="ios-gift-bg" style="background:' + esc(bg) + ';"><img src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" alt=""></div>' +
               '<div style="font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(g.title) + '</div>' +
               (details ? '<div style="font-size:11px;color:var(--glass-muted);">' + esc(details) + '</div>' : '') +
+              (g.collection_floor == null ? '' : '<div style="font-size:12px;color:var(--glass-accent);">От ' +
+                Number(g.collection_floor).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' TON</div>') +
               '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_gifts" data-idx="' + idx + '" data-lbl="' + esc(g.title) + '">Продать</button>' +
             '</div>';
           }).join('') + '</div>';

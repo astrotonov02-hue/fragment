@@ -204,6 +204,7 @@ ROUTE_MAP = {
     '/': 'index.html',
     '/numbers': 'numbers.html',
     '/gifts': 'gifts.html',
+    '/gifts.html': 'gifts.html',
     '/stars': 'stars.html',
     '/stars/buy': 'stars.html',
     '/stars/giveaway': 'stars.html',
@@ -253,17 +254,6 @@ CASE_REWARDS = {
 BUYER_RATE = 0.80
 NUMBER_MIN_VALUE = 500
 NUMBER_CASE_MIN = 1200
-UPGRADE_GIFT_TIERS = (
-    (8, ('bdaycandle', 'lolpop', 'candycane', 'homemadecake', 'deskcalendar', 'gingercookie', 'easteregg', 'inputkey')),
-    (20, ('jellybunny', 'cloverpin', 'cookieheart', 'bowtie', 'petsnake', 'hypnolollipop', 'partysparkler', 'spicedwine')),
-    (50, ('berrybox', 'bunnymuffin', 'snowmittens', 'witchhat', 'lightsword', 'lovepotion', 'tamagadget', 'sakuraflower')),
-    (150, ('crystalball', 'electricskull', 'eternalrose', 'genielamp', 'iongem', 'kissedfrog', 'vintagecigar', 'voodoodoll')),
-    (450, ('astralshard', 'bondedring', 'diamondring', 'perfumebottle', 'swisswatch', 'scaredcat', 'signetring', 'nekohelmet')),
-    (1200, ('preciouspeach', 'heartlocket', 'heroichelmet', 'lootbag', 'minioscar', 'nailbracelet')),
-    (math.inf, ('plushpepe', 'durovscap')),
-)
-
-
 def merge_defaults(state):
     migrate_identifiers = not isinstance(state.get('issued_identifiers'), dict)
     for k, v in DEFAULT_STATE.items():
@@ -284,9 +274,7 @@ def merge_defaults(state):
                 message['from'] = chat.get('username', '')
             message.setdefault('from_name', chat['title'] if message['from'] != state['user']['username']
                                else state['user']['name'])
-    for gift in state['owned_gifts']:
-        if (gift.get('source') or '').startswith('Case (') and (floor := GIFT_FLOORS.get(gift.get('slug'))):
-            gift['price'] = floor
+    update_gift_valuations(state)
     update_issued_identifiers(state, include_history=migrate_identifiers)
     return state
 
@@ -320,6 +308,7 @@ def sync_issued_identifiers_db(state, user_id=None):
 
 
 def save_state(state):
+    update_gift_valuations(state)
     update_issued_identifiers(state)
     uid = getattr(REQUEST_CTX, 'user_id', None)
     sync_issued_identifiers_db(state, uid)
@@ -331,6 +320,7 @@ def save_state(state):
 
 def save_accounts(states, chat=None):
     for uid, state in states.items():
+        update_gift_valuations(state)
         update_issued_identifiers(state)
         sync_issued_identifiers_db(state, uid)
     db.save_user_states(states, chat)
@@ -399,6 +389,11 @@ def merged_chats(state, uid):
 
 
 def state_response(state, auth_user):
+    listings = [
+        {**lot, 'collection_floor': GIFT_FLOORS.get(lot.get('item', {}).get('slug'))}
+        if lot.get('kind') == 'gift' else lot
+        for _, lot in shared_listings()
+    ]
     return {
         **state,
         'authenticated': True,
@@ -406,7 +401,7 @@ def state_response(state, auth_user):
         'phone': db.phone_settings(auth_user['id']),
         'available_gifts': list_gift_slugs(),
         'upgrade_number_min': NUMBER_MIN_VALUE,
-        'market_listings': [lot for _, lot in shared_listings()],
+        'market_listings': listings,
         'chats': merged_chats(state, auth_user['id']),
     }
 
@@ -446,9 +441,11 @@ def new_upgrade_target(kind, taken, value, previous_slug=None):
             title = '@up' + uuid.uuid4().hex[:8]
             if title.lower() not in taken_unames:
                 return {'title': title, 'thumb': '/img/case-reward-username.png'}
-    tier = next(slugs for limit, slugs in UPGRADE_GIFT_TIERS if value < limit)
-    available = [slug for slug in tier if (ROOT / 'file' / 'gifts' / slug / 'thumb.webp').is_file()]
-    choices = available or list_gift_slugs() or ['astralshard']
+    available = [slug for slug in list_gift_slugs() if GIFT_FLOORS.get(slug, 0) >= value]
+    if not available:
+        return None
+    nearest = min(GIFT_FLOORS[slug] for slug in available)
+    choices = [slug for slug in available if GIFT_FLOORS[slug] <= nearest * 1.10]
     slug = random.choice([slug for slug in choices if slug != previous_slug] or choices)
     label = slug_to_title(slug)
     while True:
@@ -459,6 +456,7 @@ def new_upgrade_target(kind, taken, value, previous_slug=None):
     return {
         'slug': slug, 'title': title, 'model': random.choice(GIFT_MODELS),
         'backdrop': backdrop, 'backdrop_bg': BACKDROP_STYLES[backdrop], 'thumb': gift_thumb(slug),
+        'price': GIFT_FLOORS[slug], 'collection_floor': GIFT_FLOORS[slug],
     }
 
 
@@ -530,13 +528,28 @@ GIFT_FLOORS = json.loads((ROOT / 'data' / 'gift-floors.json').read_text(encoding
 DAILY_CASE_BONUS = (0.25, 0.75)
 
 
+def update_gift_valuations(state):
+    for gift in state['owned_gifts']:
+        floor = GIFT_FLOORS.get(gift.get('slug'))
+        if floor is not None:
+            gift['price'] = floor
+            gift['collection_floor'] = floor
+
+
 def gift_thumb(slug):
     if re.fullmatch(r'[a-zA-Z0-9_-]+', slug) and (ROOT / 'file' / 'gifts' / slug / 'thumb.webp').is_file():
         return f'/file/gifts/{slug}/thumb.webp'
     return '/img/fragment_icon.svg'
 
 
-def get_taken_sets(state):
+def gift_floor_label(slug):
+    floor = GIFT_FLOORS.get(slug)
+    if floor is None:
+        return ''
+    return f'от {floor:,.2f}'.rstrip('0').rstrip('.').replace(',', ' ').replace('.', ',') + ' TON'
+
+
+def get_taken_sets(state, exclude_offer_id=None):
     gifts = {x.get('title', '').lower() for x in state.get('owned_gifts', [])}
     global_issued = db.all_issued_identifiers()
     issued = state['issued_identifiers']
@@ -570,7 +583,9 @@ def get_taken_sets(state):
                 nums.add(re.sub(r'\D', '', t))
             elif k == 'username' and t:
                 unames.add(t.lower())
-        for offer in account.get('bot_offers', {}).values():
+        for offer_id, offer in account.get('bot_offers', {}).items():
+            if exclude_offer_id and offer_id == exclude_offer_id:
+                continue
             k = offer.get('kind')
             t = offer.get('title', '')
             if k == 'gift' and t:
@@ -719,7 +734,7 @@ def collection_gift(slug, index):
     seed = sum(map(ord, slug))
     return {
         'type': 'gift', 'slug': slug, 'title': f'{slug_to_title(slug)} #{index * 17 + seed % 13}',
-        'price': 18 + seed % 90 + (index * 11) % 75,
+        'price': GIFT_FLOORS[slug], 'collection_floor': GIFT_FLOORS[slug],
         'model': GIFT_MODELS[(index + len(slug)) % len(GIFT_MODELS)],
         'backdrop': GIFT_BACKDROPS[(index * 3 + len(slug)) % len(GIFT_BACKDROPS)],
         'thumb': gift_thumb(slug),
@@ -746,6 +761,8 @@ def catalog_lots(kind):
             lot.update(slug=collection, title=f'{html.unescape(label[1])} #{number}',
                        model='Collectible', backdrop='Onyx Black', thumb=gift_thumb(collection),
                        sold='tm-status-unavail' in card)
+            if collection in GIFT_FLOORS and not lot['sold']:
+                lot['price'] = GIFT_FLOORS[collection]
         lots[slug.lower()] = lot
     for slug, title in labels.items():
         if slug in lots:
@@ -836,12 +853,25 @@ def render_shell(title, active_tab, main_html):
 </html>'''
 
 
+def render_gift_directory(source):
+    def show_floor(match):
+        slug, card = match.group(1), match.group(0)
+        floor = gift_floor_label(slug)
+        if not floor:
+            return card
+        card = card.replace('<div class="tm-main-filters-count">0</div>',
+                            f'<div class="tm-main-filters-count">{floor}</div>')
+        return re.sub(r'(class="tm-popup-filters-desc">[^<]+)', rf'\g<1> · {floor}', card)
+
+    return re.sub(r'<a href="/gifts/([a-z0-9_-]+)"[^>]*>.*?</a>', show_floor, source, flags=re.S)
+
+
 def render_gift_collection(slug):
     title = slug_to_title(slug)
     thumb = gift_thumb(slug)
 
     cards_html = []
-    base_price = 18 + sum(map(ord, slug)) % 90
+    floor = gift_floor_label(slug)
     for _, listing in shared_listings():
         if listing.get('kind') != 'gift':
             continue
@@ -887,7 +917,7 @@ def render_gift_collection(slug):
         <div>
           <div style="font-size:13px;color:#8c9aa9;margin-bottom:4px;"><a href="/gifts" style="color:var(--local-accent, #248bda);">&larr; All Collectible Gifts</a></div>
           <h1 style="margin:0;font-size:28px;font-weight:700;">{title}</h1>
-          <div style="color:#8c9aa9;font-size:14px;margin-top:4px;">Floor price: <span class="icon-before icon-ton" style="color:#fff;font-weight:600;">{base_price}</span> · {listed_count} listed items</div>
+          <div style="color:#8c9aa9;font-size:14px;margin-top:4px;">Рыночная цена <strong>{floor or 'нет данных'}</strong> · Объявлений {listed_count}</div>
         </div>
       </div>
       <form class="tm-section tm-main-search-form js-main-search-form" style="margin-bottom:14px;">
@@ -920,6 +950,8 @@ def render_lot_page(lot, path):
         back_href, back_label = '/gifts/' + html.escape(slug), slug_to_title(html.escape(slug))
         subtitle = 'Collectible Gift'
         details = {'Model': lot['model'], 'Backdrop': lot['backdrop']}
+        if floor := gift_floor_label(slug):
+            details['Цена коллекции'] = floor
         thumb_html = f'<img src="{gift_thumb(slug)}" alt="{title}" style="width:84px;height:84px;object-fit:contain;">'
 
     extra_rows = ''.join(
@@ -1148,7 +1180,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         if path in ROUTE_MAP:
             target = ROOT / ROUTE_MAP[path]
             if target.exists():
-                return self.send_html(200, target.read_text(encoding='utf-8'))
+                source = target.read_text(encoding='utf-8')
+                return self.send_html(200, render_gift_directory(source) if target.name == 'gifts.html' else source)
 
         m_gift_col = re.match(r'^/gifts/([a-zA-Z0-9_-]+)/?$', path)
         if m_gift_col:
@@ -1986,27 +2019,39 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(400, {'ok': False, 'error': 'Выберите ставку для апгрейда'})
 
             win_val = round(stake_val * mult, 4)
+            if win_val <= 0:
+                return self.send_json(400, {'ok': False, 'error': 'Ставка слишком мала для апгрейда'})
             if target_kind == 'number' and win_val < NUMBER_MIN_VALUE:
                 return self.send_json(400, {'ok': False, 'error': f'Для приза +888 нужно от {NUMBER_MIN_VALUE} TON (ставка × множитель)'})
 
             terms = (state['user']['username'], target_kind, stake_type, stake_label, stake_val, mult)
             preview_id = payload.get('preview_id')
             preview = UPGRADE_PREVIEWS.get(preview_id) if preview_id else None
-            preview_item = None
+            target = None
+            if target_kind in LOT_BUCKETS:
+                taken = get_taken_sets(state)
+                if preview_id and not is_preview:
+                    if not preview or preview[0] != terms or upgrade_target_taken(target_kind, preview[1]['title'], taken):
+                        return self.send_json(409, {'ok': False, 'error': 'Предпросмотр устарел. Подберите приз заново.'})
+                    target = preview[1]
+                else:
+                    previous_slug = preview[1].get('slug') if is_preview and preview and preview[0][0] == terms[0] else None
+                    target = new_upgrade_target(target_kind, taken, win_val, previous_slug)
+                    if target is None:
+                        return self.send_json(400, {'ok': False, 'error': 'Нет подарка по такой цене. Уменьшите множитель или выберите TON.'})
+
+            prize_value = target['price'] if target_kind == 'gift' else win_val
+            win_chance = min(0.85, 0.90 * stake_val / prize_value)
+            win_pct = win_chance * 100.0
+            display_chance = round(win_pct, 4)
             if is_preview:
-                previous_slug = preview[1].get('slug') if preview and preview[0][0] == terms[0] else None
-                target = new_upgrade_target(target_kind, get_taken_sets(state), win_val, previous_slug)
                 new_id = uuid.uuid4().hex
                 if len(UPGRADE_PREVIEWS) >= 100:
                     del UPGRADE_PREVIEWS[next(iter(UPGRADE_PREVIEWS))]
                 UPGRADE_PREVIEWS[new_id] = (terms, target)
                 return self.send_json(200, {
-                    'ok': True, 'preview_id': new_id, 'item': {**target, 'price': win_val},
+                    'ok': True, 'preview_id': new_id, 'item': {**target, 'price': prize_value}, 'chance': display_chance,
                 })
-            if target_kind in LOT_BUCKETS and preview_id:
-                if not preview or preview[0] != terms or upgrade_target_taken(target_kind, preview[1]['title'], get_taken_sets(state)):
-                    return self.send_json(409, {'ok': False, 'error': 'Предпросмотр устарел. Подберите приз заново.'})
-                preview_item = preview[1]
 
             if wallet_field:
                 remaining = state['user'][wallet_field] - amount
@@ -2014,15 +2059,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             else:
                 state[stake_type].pop(idx)
 
-            win_chance = min(0.85, 0.90 / mult)
-            win_pct = win_chance * 100.0
             flip = bool(payload.get("flip", False))
             roll_pct = random.random() * 100.0
             won = (roll_pct >= (100.0 - win_pct)) if flip else (roll_pct < win_pct)
-            border = (100.0 - win_pct) if flip else win_pct
-            if abs(roll_pct - border) < 1.2:
-                roll_pct = border + (1.5 if won == flip else -1.5)
-            roll_deg = round((roll_pct / 100.0) * 360.0, 2)
+            roll_deg = round(roll_pct * 3.6, 4)
             result_item = None
 
             if won:
@@ -2034,8 +2074,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     state['user']['usdt_balance'] = round(state['user'].get('usdt_balance', 0) + win_usd, 4)
                     result_item = {'title': f'+${win_usd}', 'price': win_val, 'thumb': ''}
                 else:
-                    target = preview_item or new_upgrade_target(target_kind, get_taken_sets(state), win_val)
-                    result_item = {**target, 'price': win_val}
+                    result_item = {**target, 'price': prize_value}
                     title = target['title']
                     if target_kind == 'number':
                         item = {'number': title}
@@ -2044,17 +2083,17 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     else:
                         item = target
                     state[LOT_BUCKETS[target_kind]].insert(0, {
-                        **item, 'price': win_val, 'acquired_at': now, 'source': f'Upgrader {mult:g}x',
+                        **item, 'price': prize_value, 'acquired_at': now, 'source': f'Upgrader {mult:g}x',
                     })
-                amt_lbl = f'+{win_val} TON' if target_kind == 'ton' else (result_item['title'] if target_kind == 'usdt' else f'{win_val} TON (NFT)')
+                amt_lbl = f'+{win_val} TON' if target_kind == 'ton' else (result_item['title'] if target_kind == 'usdt' else f'{prize_value:g} TON (NFT)')
                 state['history'].insert(0, {'time': now, 'action': f'Upgrader WIN {mult:g}x: {stake_label} -> {result_item["title"]}', 'amount': amt_lbl})
             else:
                 state['history'].insert(0, {'time': now, 'action': f'Upgrader LOST {mult:g}x: {stake_label}', 'amount': '0 TON'})
 
             save_state(state)
-            if preview_item:
+            if target is not None and preview_id:
                 del UPGRADE_PREVIEWS[preview_id]
-            return self.send_json(200, {'ok': True, 'won': won, 'chance': round(win_chance * 100, 1), 'roll_deg': roll_deg, 'flip': flip, 'result': result_item, 'state': state})
+            return self.send_json(200, {'ok': True, 'won': won, 'chance': display_chance, 'roll_deg': roll_deg, 'flip': flip, 'result': result_item, 'state': state})
 
         if path == '/api/bot/action':
             action = payload.get('action')
@@ -2153,6 +2192,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
 
             if action == 'buy_offer':
                 oid = payload.get('offer_id')
+                taken_gifts, taken_nums, taken_unames = get_taken_sets(state, exclude_offer_id=oid)
                 offer = state.get('bot_offers', {}).get(oid)
                 if not offer:
                     return self.send_json(404, {'ok': False, 'error': 'Оффер устарел или уже выкуплен'})
@@ -2166,6 +2206,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 ):
                     return self.send_json(409, {'ok': False, 'error': 'Оффер устарел, лот уже занят'})
                 price = float(offer['price'])
+                if kind == 'gift':
+                    floor = GIFT_FLOORS.get(offer['slug'])
+                    if floor is None or offer.get('base_val') != floor or price < round(floor * BUYER_RATE, 4):
+                        return self.send_json(409, {'ok': False, 'error': 'Цена подарка обновилась. Запросите новый оффер.'})
                 if state['user']['ton_balance'] < price:
                     return self.send_json(400, {'ok': False, 'error': f'Недостаточно TON (нужно {price} TON)'})
                 state['user']['ton_balance'] = round(state['user']['ton_balance'] - price, 4)
@@ -2204,8 +2248,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     title = f'{slug_to_title(slug)} #{gid}'
                     if title.lower() not in taken_gifts:
                         break
-                market_val = random.randint(400, 3500)
-                low_price = round(market_val * random.uniform(0.18, 0.35), 2)
+                market_val = GIFT_FLOORS[slug]
+                low_price = round(market_val * random.uniform(0.82, 0.95), 2)
                 model = random.choice(GIFT_MODELS)
                 backdrop = random.choice(GIFT_BACKDROPS)
                 offer = {'id': 'snp_' + uuid.uuid4().hex[:8], 'kind': 'gift', 'title': title, 'slug': slug, 'model': model, 'backdrop': backdrop, 'price': low_price, 'base_val': market_val, 'thumb': f'/file/gifts/{slug}/thumb.webp'}

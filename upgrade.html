@@ -345,12 +345,15 @@
       });
 
       function updateGauge() {
-        var pct = Math.min(85, 90 / mult);
-        document.getElementById('chance-pct').textContent = pct.toFixed(1) + '%';
+        var chance = lastRound?.chance ?? (isCollectibleTarget()
+          ? (hasPreview() ? targetPreview.chance : null)
+          : Math.min(85, 90 / mult));
+        var pct = chance ?? 0;
+        document.getElementById('chance-pct').textContent = chance == null ? '—' :
+          (pct < 0.01 ? '<0,01%' : amountText(pct, 2) + '%');
         document.getElementById('win-arc').setAttribute('stroke-dashoffset', (CIRC * (1 - pct / 100)).toFixed(2));
         var rot = flipZone ? (-90 + (360 * (1 - pct / 100))) : -90;
         document.getElementById('wheel-svg').style.transform = 'rotate(' + rot.toFixed(1) + 'deg)';
-        updatePayout();
       }
 
       function getStakeVal() {
@@ -390,7 +393,7 @@
           return {
             title: item.title || item.number || item.name,
             thumb: item.thumb || (item.slug ? '/file/gifts/' + encodeURIComponent(item.slug) + '/thumb.webp' : icons[item.number ? 'number' : 'username']),
-            backdrop_bg: item.backdrop_bg, price: Number(item.price || 0)
+            backdrop_bg: item.backdrop_bg, price: Number(item.price || 0), collection_floor: item.collection_floor
           };
         }
         var label = { ton: 'TON', usdt: 'USDT', stars: 'Stars' }[stakeType];
@@ -450,7 +453,7 @@
         card.querySelector('.upg-asset-art span').textContent = asset.thumb ? '' : (asset.symbol || '');
         card.querySelector('.upg-asset-name').textContent = asset.title;
         card.querySelector('.upg-asset-value').textContent = asset.thumb && Number.isFinite(asset.price)
-          ? amountText(asset.price, 4) + ' TON' : '';
+          ? (asset.collection_floor == null ? '' : 'От ') + amountText(asset.price, 4) + ' TON' : '';
       }
 
       function renderMatchup() {
@@ -476,6 +479,7 @@
         var requestId = ++previewRequest;
         previewPending = key;
         previewFailed = null;
+        updateGauge();
         renderMatchup();
         fetch('/api/upgrade/preview', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -483,14 +487,16 @@
         }).then(async function (response) {
           var preview = await response.json();
           if (!response.ok) throw new Error(preview.error || 'Не удалось подобрать приз');
-          if (!Number.isFinite(preview.item?.price)) throw new Error('Для обновления призов перезапустите сервер');
+          if (!Number.isFinite(preview.item?.price) || !Number.isFinite(preview.chance)) {
+            throw new Error('Для обновления призов перезапустите сервер');
+          }
           if (requestId === previewRequest && key === previewKey()) targetPreview = { ...preview, key: key };
         }).catch(function (error) {
           if (requestId === previewRequest) previewFailed = { key: key, message: error.message || 'Не удалось загрузить приз' };
         }).finally(function () {
           if (requestId === previewRequest) {
             previewPending = null;
-            renderMatchup();
+            updatePayout();
           }
         });
       }
@@ -505,10 +511,17 @@
       changePreview.addEventListener('click', function () { loadTargetPreview(true); });
 
       function updatePayout() {
-        document.getElementById('pay-mult').textContent = mult + 'x';
+        var multEl = document.getElementById('pay-mult');
+        multEl.textContent = mult + 'x';
         var outEl = document.getElementById('pay-val');
-        if (targetKind === 'usdt') outEl.textContent = amountText(getStakeVal() * mult * 0.76, 2) + ' USDT';
+        if (isCollectibleTarget()) {
+          var target = lastRound?.target ?? (hasPreview() ? targetPreview.item : null);
+          var stakeValue = lastRound?.stakeValue ?? getStakeVal();
+          outEl.textContent = target ? amountText(target.price, 4) + ' TON' : '—';
+          if (target && stakeValue > 0) multEl.textContent = amountText(target.price / stakeValue, 2) + 'x';
+        } else if (targetKind === 'usdt') outEl.textContent = amountText(getStakeVal() * mult * 0.76, 2) + ' USDT';
         else outEl.textContent = amountText(getStakeVal() * mult, 4) + ' TON';
+        updateGauge();
         renderMatchup();
         clearTimeout(previewTimer);
         previewTimer = setTimeout(loadTargetPreview, 140);
@@ -603,7 +616,7 @@
         b.classList.add('active');
         mult = parseFloat(b.getAttribute('data-m'));
         if (lastRound) clearRound();
-        updateGauge();
+        updatePayout();
       });
 
       document.getElementById('target-row').addEventListener('click', function (e) {
@@ -633,13 +646,14 @@
       });
 
       goButton.addEventListener('click', function () {
-        if (spinning) return;
+        if (spinning || goButton.disabled) return;
         if (lastRound) {
           clearRound();
           return;
         }
         var stake = describeStake();
         var target = describeTarget();
+        var stakeValue = getStakeVal();
         var body = {
           ...upgradeTerms(),
           flip: flipZone,
@@ -691,7 +705,7 @@
               state = res.state;
               if (isCollectibleTarget()) targetPreview = null;
               lastRound = {
-                stake: stake, won: res.won,
+                stake: stake, stakeValue: stakeValue, won: res.won, chance: res.chance,
                 target: res.won ? { ...target, ...res.result, thumb: res.result.thumb || target.thumb } : target
               };
               renderStake();
@@ -734,7 +748,7 @@
         });
       }
 
-      updateGauge();
+      updatePayout();
       refreshInventory().then(function () {
         if (!state) return;
         var firstAsset = ['owned_gifts', 'owned_numbers', 'owned_usernames'].find(function (bucket) { return state[bucket].length; });

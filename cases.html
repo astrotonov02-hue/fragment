@@ -44,6 +44,11 @@
     .case-loot-left { width: 32%; left: 15%; transform: rotate(-15deg); }
     .case-loot-right { width: 32%; right: 12%; transform: rotate(15deg); }
     .case-loot-main { width: 58%; left: 21%; bottom: 23%; z-index: 2; transform: rotate(-6deg); }
+    .case-loot-portrait {
+      width: 80%; height: auto; left: 11%; bottom: 26%; aspect-ratio: auto; transform: none;
+      clip-path: polygon(0 0, 100% 0, 100% 69%, 86% 79%, 82% 90%, 80% 100%,
+        24% 100%, 21% 91%, 15% 80%, 0 69%);
+    }
     .case-token {
       position: absolute; z-index: 2; left: 25%; bottom: 32%; width: 51%; height: 28%;
       display: grid; align-content: center; justify-items: center; gap: 2px; transform: rotate(-9deg);
@@ -131,6 +136,7 @@
       background: #1c242c; border: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
     }
     .case-slot img { width: 64px; height: 64px; object-fit: contain; }
+    .case-slot.is-winner { box-shadow: inset 0 0 0 2px #ffb222; }
     .drop-banner {
       background: var(--local-card, #1c242c); border: 1px solid var(--local-accent, #248bda);
       border-radius: 16px; padding: 20px; display: none; align-items: center; justify-content: space-between;
@@ -256,7 +262,7 @@
       var dropBanner = document.getElementById('drop-banner');
       var selectedCase = null;
       var caseArt = {
-        mellstroy: ['durovscap', 'heartlocket', 141],
+        mellstroy: ['preciouspeach', 'heartlocket', 141, '/img/case-mellstroy-cap.png'],
         neon_jackpot: ['lightsword', 'electricskull', 178],
         three_keys: ['gemsignet', 'genielamp', 213],
         velvet_vault: ['heartlocket', 'eternalrose', 319],
@@ -320,7 +326,9 @@
           }
         }
         var center;
-        if (c.thumb) {
+        if (theme?.[3]) {
+          center = artImage(theme[3], 'case-loot case-loot-main case-loot-portrait');
+        } else if (c.thumb) {
           center = artImage(c.thumb, 'case-loot case-loot-main');
         } else {
           var number = c.cat === 'number';
@@ -352,8 +360,8 @@
       function renderCaseCard(c) {
         return '<article class="case-card">' + caseCover(c) +
           '<h2 class="case-name">' + escapeHtml(c.name) + '</h2>' +
-          '<div class="case-description">' + escapeHtml(c.desc) + '</div>' +
-          '<div class="case-price">' + (c.price === 0 ? 'Бесплатно' : c.price.toLocaleString() + ' TON') + '</div>' +
+          '<div class="case-description">' + (c.gift_floor ? 'Подарок от ' + tonAmount(c.gift_floor) + ' TON' : escapeHtml(c.desc)) + '</div>' +
+          '<div class="case-price">' + (c.price === 0 ? 'Бесплатно' : 'Открытие ' + tonAmount(c.price) + ' TON') + '</div>' +
           '<button type="button" class="case-select" aria-haspopup="dialog" aria-label="Содержимое кейса ' +
           escapeHtml(c.name) + '" data-case="' + escapeHtml(c.id) + '"></button></article>';
       }
@@ -478,27 +486,21 @@
       function buildReel(c, drop, winIndex) {
         var kinds = caseRewardTypes(c);
         var gifts = giftCandidates(c);
-        var seed = Math.floor(Math.random() * 90000000);
-        var seen = new Set([drop.title.toLowerCase()]);
-        var offset = 0;
-        return Array.from({ length: 42 }, function (_, index) {
-          if (index === winIndex) return drop;
-          var kind = reelPick(kinds, c.reward_weights);
-          var gift = kind === 'gift' && reelPick(gifts, c.gift_weights, function (item) { return item.slug; });
-          if (kind === 'ton') {
-            var min = c.ton_range[0];
-            var max = c.ton_range[1];
-            return { kind: 'ton', title: '+' + tonAmount(Math.round((min + Math.random() * (max - min)) * 100) / 100) + ' TON' };
-          }
-          var title;
-          do {
-            var serial = String(seed + offset++).padStart(8, '0');
-            if (kind === 'number') title = '+888 ' + serial.slice(0, 4) + ' ' + serial.slice(4);
-            else if (kind === 'username') title = '@tag' + Number(serial).toString(36);
-            else title = (gift ? gift.name.replace(/ Case$/, '') : 'NFT') + ' #' + (1 + Number(serial) % 9999);
-          } while (seen.has(title.toLowerCase()));
-          seen.add(title.toLowerCase());
-          return { kind: kind, title: title, thumb: kind === 'gift' ? gift?.thumb || c.thumb : rewardIcons[kind] };
+        var winningGift = gifts.find(function (gift) { return gift.slug === drop.slug; });
+        var backdrops = [...new Set(allCases.filter(function (item) {
+          return item.cat === 'gift' && item.bg;
+        }).map(function (item) { return item.bg; }))];
+        var labels = { number: 'Анонимный номер +888', username: 'Коллекционный юзернейм', ton: 'Бонус TON' };
+        return Array.from({ length: winIndex + 14 }, function (_, index) {
+          var isWinningSlot = index === winIndex;
+          var kind = isWinningSlot ? drop.kind : reelPick(kinds, c.reward_weights);
+          var gift = isWinningSlot ? winningGift : kind === 'gift' && reelPick(gifts, c.gift_weights, function (item) { return item.slug; });
+          return {
+            kind: kind,
+            title: gift ? gift.name.replace(/ Case$/, '') : labels[kind] || 'NFT-подарок',
+            thumb: kind === 'gift' ? gift?.thumb || (isWinningSlot ? drop.thumb : c.thumb) : rewardIcons[kind],
+            backdrop: (isWinningSlot && drop.backdrop_bg) || reelPick(backdrops) || '#1c242c'
+          };
         });
       }
 
@@ -525,11 +527,10 @@
           body: JSON.stringify({ case_id: selectedCase.id, price: selectedCase.price })
         }).then(function (r) { return r.json(); }).then(function (res) {
           if (!res.ok) { showOpenError(res.error || 'Не удалось открыть кейс'); return; }
-          if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state);
-
           var drop = res.drop;
           if (!details.open) {
             stopSpin();
+            window.LocalFragmentRefreshHeader?.(res.state);
             window.LocalFragmentToast && window.LocalFragmentToast('Получено: ' + drop.title);
             return;
           }
@@ -538,23 +539,23 @@
           dropBanner.style.display = 'none';
           roulette.style.display = 'block';
           document.getElementById('case-result').scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth' });
-          var winIdx = 32;
+          var winIdx = 28 + Math.floor(Math.random() * 13);
           var slots = buildReel(selectedCase, drop, winIdx).map(function (item) {
-            var bg = item.backdrop_bg || '#1c242c';
-            var thumb = item.thumb || rewardIcons[item.kind];
             var media = item.kind === 'ton' ? '<span class="case-ton-mark" aria-hidden="true">TON</span>' :
-              thumb ? '<img src="' + escapeHtml(thumb) + '" alt="">' : '';
-            return '<div class="case-slot" style="background:' + escapeHtml(bg) + ';">' + media +
+              item.thumb ? '<img src="' + escapeHtml(item.thumb) + '" alt="">' : '';
+            return '<div class="case-slot" style="background:' + escapeHtml(item.backdrop) + ';">' + media +
               '<div style="font-size:11px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;">' + escapeHtml(item.title) + '</div></div>';
           });
           strip.style.transform = 'translateX(0px)';
           strip.innerHTML = slots.join('');
           var winner = strip.children[winIdx];
-          var targetX = strip.parentElement.clientWidth / 2 - winner.offsetLeft - winner.offsetWidth / 2;
+          var stopOffset = reduceMotion ? 0 : (Math.random() - 0.5) * winner.offsetWidth * 0.38;
+          var targetX = strip.parentElement.clientWidth / 2 - winner.offsetLeft - winner.offsetWidth / 2 + stopOffset;
           var startTime = null;
           function animateSpin(ts) {
             if (!details.open) {
               stopSpin();
+              window.LocalFragmentRefreshHeader?.(res.state);
               window.LocalFragmentToast && window.LocalFragmentToast('Получено: ' + drop.title);
               return;
             }
@@ -564,6 +565,8 @@
             if (p < 1) requestAnimationFrame(animateSpin);
             else {
               stopSpin();
+              window.LocalFragmentRefreshHeader?.(res.state);
+              winner.classList.add('is-winner');
               dropBanner.style.display = 'flex';
               document.getElementById('drop-rarity').textContent = drop.rarity;
               document.getElementById('drop-title').textContent = drop.title;
