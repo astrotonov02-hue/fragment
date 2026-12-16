@@ -92,6 +92,10 @@
     }
     .inv-pick.selected { border-color: #83c9d77d; background: #294354; }
     .inv-pick img { width: 42px; height: 42px; object-fit: contain; display: block; margin: 0 auto 4px; }
+    .inv-pick-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .inv-pick-tools button { flex: 1 1 95px; }
+    #upg-skip { margin-top: 6px; padding-inline: 12px; }
+    #upg-skip[hidden] { display: none; }
     .upg-matchup { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 8px; margin: 0 0 8px; }
     .upg-matchup > span { align-self: center; color: var(--upg-accent); font-size: 17px; }
     .upg-asset { display: grid; grid-template-rows: auto 86px 1fr auto; min-width: 0; padding: 8px; gap: 4px;
@@ -250,6 +254,7 @@
 
         <div>
           <button type="button" id="upg-go-btn" class="btn" disabled>Запустить апгрейд</button>
+          <button type="button" id="upg-skip" class="seg-btn" hidden>Пропустить прокрутку</button>
         </div>
         <div id="upg-res-box" role="status"></div>
         <div id="upg-draw-detail"></div>
@@ -272,7 +277,9 @@
       var mult = 2;
       var stakeType = 'ton';
       var targetKind = 'ton';
-      var selectedIdx = 0;
+      var selectedItems = new Set();
+      var assetBuckets = ['owned_gifts', 'owned_numbers', 'owned_usernames'];
+      var skipAnimation = false;
       var flipZone = false;
       var spinning = false;
       var soundOn = true;
@@ -286,6 +293,8 @@
       var lastRound = null;
       var icons = { number: '/img/case-reward-number.png', username: '/img/case-reward-username.png' };
       var goButton = document.getElementById('upg-go-btn');
+      var skipButton = document.getElementById('upg-skip');
+      skipButton.addEventListener('click', function () { skipAnimation = true; skipButton.hidden = true; });
       var changePreview = document.getElementById('upg-change-preview');
       var resultBox = document.getElementById('upg-res-box');
       var drawDetail = document.getElementById('upg-draw-detail');
@@ -374,6 +383,18 @@
         document.getElementById('wheel-svg').style.transform = 'rotate(' + rot.toFixed(4) + 'deg)';
       }
 
+      function stakeTitle(item) { return item.title || item.number || item.name; }
+
+      function stakeKey(bucket, item) { return bucket + ':' + stakeTitle(item); }
+
+      function selectedAssets() {
+        if (!assetBuckets.includes(stakeType) || !state) return [];
+        return assetBuckets.flatMap(function (bucket) {
+          return (state[bucket] || []).filter(function (item) { return selectedItems.has(stakeKey(bucket, item)); })
+            .map(function (item) { return { bucket: bucket, item: item }; });
+        });
+      }
+
       function getStakeVal() {
         if (!state) return 0;
         if (stakeType === 'ton') {
@@ -388,9 +409,7 @@
           var sel = document.getElementById('stake-amt');
           return sel ? ((parseFloat(sel.value) || 0) * 0.015) : 0;
         }
-        var arr = state[stakeType] || [];
-        var it = arr[selectedIdx];
-        return it ? Number(it.price || 0) : 0;
+        return selectedAssets().reduce(function (sum, entry) { return sum + Number(entry.item.price || 0); }, 0);
       }
 
       function escapeHtml(value) {
@@ -406,12 +425,13 @@
       function describeStake() {
         var assets = state && state[stakeType];
         if (Array.isArray(assets)) {
-          var item = assets[selectedIdx];
+          var picked = selectedAssets();
+          var item = picked[0]?.item;
           if (!item) return { title: 'Выберите предмет' };
           return {
-            title: item.title || item.number || item.name,
+            title: picked.length === 1 ? stakeTitle(item) : picked.length + ' активов',
             thumb: item.thumb || (item.slug ? '/file/gifts/' + encodeURIComponent(item.slug) + '/thumb.webp' : icons[item.number ? 'number' : 'username']),
-            backdrop_bg: item.backdrop_bg, price: Number(item.price || 0), collection_floor: item.collection_floor
+            backdrop_bg: item.backdrop_bg, price: getStakeVal(), collection_floor: picked.length === 1 ? item.collection_floor : undefined
           };
         }
         var label = { ton: 'TON', usdt: 'USDT', stars: 'Stars' }[stakeType];
@@ -450,10 +470,13 @@
 
       function upgradeTerms() {
         var amount = document.getElementById('stake-amt');
+        if (assetBuckets.includes(stakeType)) return {
+          stake_type: 'owned_assets', multiplier: mult, target_kind: targetKind,
+          stake_items: selectedAssets().map(function (entry) { return { bucket: entry.bucket, title: stakeTitle(entry.item) }; })
+        };
         return {
           stake_type: stakeType, multiplier: mult, target_kind: targetKind,
-          amount: amount ? amount.value : 0, index: selectedIdx,
-          stake_title: Array.isArray(state?.[stakeType]) ? describeStake().title : undefined
+          amount: amount ? amount.value : 0
         };
       }
 
@@ -598,17 +621,16 @@
           document.getElementById('stake-amt').addEventListener('input', stakeInputChanged);
         } else {
           var arr = state[stakeType] || [];
-          if (!arr.length) {
-            box.innerHTML = '<div style="color:#8c9aa9;padding:24px;text-align:center;background:rgba(0,0,0,0.18);border-radius:12px;">Нет предметов в этой категории</div>';
-            updatePayout();
-            return;
-          }
-          if (selectedIdx >= arr.length) selectedIdx = 0;
-          box.innerHTML = '<div class="inv-pick-grid">' + arr.map(function (it, idx) {
+          var pickedCount = selectedAssets().length;
+          box.innerHTML = '<div class="inv-pick-tools"><button type="button" class="seg-btn" data-pick="category">Вся вкладка</button>' +
+            '<button type="button" class="seg-btn" data-pick="all">Все активы</button><button type="button" class="seg-btn" data-pick="none">Снять выбор</button></div>' +
+            '<div style="color:var(--upg-muted);font-size:12px;">Выбрано ' + pickedCount + '</div>' +
+            '<div class="inv-pick-grid">' + arr.map(function (it, idx) {
             var lbl = it.title || it.number || it.name;
+            var selected = selectedItems.has(stakeKey(stakeType, it));
             var thumb = it.thumb || (it.slug ? '/file/gifts/' + encodeURIComponent(it.slug) + '/thumb.webp' : icons[it.number ? 'number' : 'username']);
-            return '<button type="button" class="inv-pick ' + (idx === selectedIdx ? 'selected' : '') +
-              '" aria-pressed="' + (idx === selectedIdx) + '" data-idx="' + idx + '"><img src="' + escapeHtml(thumb) +
+            return '<button type="button" class="inv-pick ' + (selected ? 'selected' : '') +
+              '" aria-pressed="' + selected + '" data-idx="' + idx + '"><img src="' + escapeHtml(thumb) +
               '" alt=""><span style="display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
               escapeHtml(lbl) + '</span><span style="color:#8c9aa9;">' + amountText(Number(it.price || 0), 4) + ' TON</span></button>';
           }).join('') + '</div>';
@@ -624,14 +646,18 @@
 
       document.getElementById('stake-body').addEventListener('click', function (e) {
         var card = e.target.closest('.inv-pick');
-        if (!card || spinning) return;
-        selectedIdx = Number(card.getAttribute('data-idx'));
-        if (lastRound) clearRound();
-        document.querySelectorAll('.inv-pick').forEach(function (item) {
-          item.classList.toggle('selected', item === card);
-          item.setAttribute('aria-pressed', item === card);
+        var tool = e.target.closest('[data-pick]');
+        if (spinning || (!card && !tool)) return;
+        if (card) {
+          var key = stakeKey(stakeType, state[stakeType][Number(card.dataset.idx)]);
+          if (selectedItems.has(key)) selectedItems.delete(key);
+          else selectedItems.add(key);
+        } else if (tool.dataset.pick === 'none') selectedItems.clear();
+        else (tool.dataset.pick === 'all' ? assetBuckets : [stakeType]).forEach(function (bucket) {
+          state[bucket].forEach(function (item) { if (Number(item.price) > 0) selectedItems.add(stakeKey(bucket, item)); });
         });
-        updatePayout();
+        if (lastRound) clearRound();
+        renderStake();
       });
 
       document.getElementById('mult-row').addEventListener('click', function (e) {
@@ -660,7 +686,9 @@
         document.querySelectorAll('#stake-tabs .seg-btn').forEach(function (x) { x.classList.remove('active'); });
         b.classList.add('active');
         stakeType = b.getAttribute('data-st');
-        selectedIdx = 0;
+        if (assetBuckets.includes(stakeType) && !selectedItems.size && state[stakeType]?.length) {
+          selectedItems.add(stakeKey(stakeType, state[stakeType][0]));
+        }
         var autoTarget = stakeType === 'owned_gifts' ? 'gift' : (stakeType === 'owned_numbers' ? 'number' : (stakeType === 'owned_usernames' ? 'username' : (stakeType === 'usdt' ? 'usdt' : 'ton')));
         targetKind = autoTarget;
         document.querySelectorAll('#target-row .seg-btn').forEach(function (x) {
@@ -685,6 +713,7 @@
           preview_id: isCollectibleTarget() ? targetPreview.preview_id : undefined
         };
         spinning = true;
+        skipAnimation = false;
         resultBox.textContent = '';
         drawDetail.textContent = '';
         renderMatchup();
@@ -715,10 +744,11 @@
           var travel = 1080 + (landing - startAngle + 360) % 360;
           var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
           var duration = 3200, start = null, lastTickTime = 0, lastMark = Math.floor(startAngle / 15);
+          skipButton.hidden = reducedMotion;
 
           function step(ts) {
             if (start === null) start = ts;
-            var p = reducedMotion ? 1 : Math.min(1, (ts - start) / duration);
+            var p = reducedMotion || skipAnimation ? 1 : Math.min(1, (ts - start) / duration);
             var eased = 1 - Math.pow(1 - p, 3) * (1 + 3 * p);
             needleAngle = startAngle + travel * eased;
             needle.style.transform = 'rotate(' + needleAngle.toFixed(2) + 'deg)';
@@ -732,6 +762,8 @@
               requestAnimationFrame(step);
             } else {
               spinning = false;
+              skipButton.hidden = true;
+              selectedItems.clear();
               state = res.state;
               if (isCollectibleTarget()) targetPreview = null;
               lastRound = {
@@ -760,6 +792,7 @@
           requestAnimationFrame(step);
         }).catch(function () {
           spinning = false;
+          skipButton.hidden = true;
           targetPreview = null;
           resultBox.style.color = '#ff6b6b';
           resultBox.textContent = 'Связь прервалась. Проверьте результат в ленте.';

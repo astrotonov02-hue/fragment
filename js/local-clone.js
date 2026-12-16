@@ -44,7 +44,7 @@
     if (!settings) return;
     var pal = themePalette(settings);
     var accent = themeAccent(settings);
-    var root = document.documentElement;
+    var root = options?.element || document.documentElement;
     root.style.setProperty('--local-bg', pal.bg);
     root.style.setProperty('--local-card', pal.card);
     root.style.setProperty('--local-accent', accent);
@@ -53,6 +53,7 @@
     root.style.setProperty('--local-theme-glow', pal.glow);
     root.style.setProperty('--local-theme-header', pal.header);
     root.style.setProperty('--bg-color', pal.bg);
+    if (options?.element) return;
     document.body.style.backgroundColor = pal.bg;
     var hdr = document.querySelector('.tm-header');
     if (hdr) hdr.style.backgroundColor = pal.header;

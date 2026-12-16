@@ -88,6 +88,8 @@ def _sqlite_connect():
         )
     ''')
     conn.execute('CREATE TABLE IF NOT EXISTS shared_chats (id TEXT PRIMARY KEY, payload TEXT NOT NULL)')
+    conn.execute('CREATE TABLE IF NOT EXISTS game_rounds (user_id INTEGER NOT NULL, game TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (user_id, game))')
+    conn.execute('CREATE TABLE IF NOT EXISTS music_uploads (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, mime TEXT NOT NULL, audio BLOB NOT NULL)')
     conn.execute('''
         CREATE TABLE IF NOT EXISTS shared_chat_members (
             user_id INTEGER NOT NULL, chat_id TEXT NOT NULL, PRIMARY KEY (user_id, chat_id)
@@ -184,6 +186,8 @@ def _pg_init(raw):
             )
         ''')
         conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (LOWER(username))')
+        conn.execute('CREATE TABLE IF NOT EXISTS game_rounds (user_id INTEGER NOT NULL, game TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (user_id, game))')
+        conn.execute('CREATE TABLE IF NOT EXISTS music_uploads (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, mime TEXT NOT NULL, audio BYTEA NOT NULL)')
         conn.execute('''
             CREATE TABLE IF NOT EXISTS account_phones (
                 user_id INTEGER PRIMARY KEY REFERENCES users(id),
@@ -339,11 +343,26 @@ def load_user_state(user_id, merge_fn, default_state):
                 return merge_fn(json.loads(json.dumps(default_state)))
 
 
-def save_user_state(user_id, state):
-    save_user_states({user_id: state})
+def game_round(user_id, game):
+    with DB_LOCK:
+        with _connect() as conn:
+            row = conn.execute('SELECT payload FROM game_rounds WHERE user_id = ? AND game = ?', (user_id, game)).fetchone()
+            return json.loads(row[0]) if row else None
 
 
-def save_user_states(states, chat=None):
+def music_upload(upload_id):
+    with DB_LOCK:
+        with _connect() as conn:
+            row = conn.execute('SELECT mime, audio FROM music_uploads WHERE id = ?', (upload_id,)).fetchone()
+            return (row[0], bytes(row[1])) if row else None
+
+
+def save_user_state(user_id, state, game=None, music=()):
+    save_user_states({user_id: state}, game=(user_id, *game) if game else None,
+                     music=((user_id, *change) for change in music))
+
+
+def save_user_states(states, chat=None, game=None, music=()):
     with DB_LOCK:
         with _connect() as conn:
             conn.executemany(
@@ -351,6 +370,22 @@ def save_user_states(states, chat=None):
                 'ON CONFLICT(user_id) DO UPDATE SET payload = excluded.payload, updated_at = CURRENT_TIMESTAMP',
                 [(user_id, json.dumps(state, ensure_ascii=False)) for user_id, state in states.items()],
             )
+            for owner, upload_id, mime, data in music:
+                if data is None:
+                    conn.execute('DELETE FROM music_uploads WHERE id = ? AND user_id = ?', (upload_id, owner))
+                else:
+                    conn.execute('INSERT INTO music_uploads (id, user_id, mime, audio) VALUES (?, ?, ?, ?)',
+                                 (upload_id, owner, mime, data))
+            if game is not None:
+                owner, name, round_data = game
+                if name is None:
+                    conn.execute('DELETE FROM game_rounds WHERE user_id = ?', (owner,))
+                elif round_data is None:
+                    conn.execute('DELETE FROM game_rounds WHERE user_id = ? AND game = ?', (owner, name))
+                else:
+                    conn.execute('INSERT INTO game_rounds (user_id, game, payload) VALUES (?, ?, ?) '
+                                 'ON CONFLICT(user_id, game) DO UPDATE SET payload = excluded.payload',
+                                 (owner, name, json.dumps(round_data, ensure_ascii=False)))
             for user_id, state in states.items():
                 row = conn.execute('SELECT collectible_phone FROM account_phones WHERE user_id = ?', (user_id,)).fetchone()
                 if row and row[0] and row[0] not in owned_phone_numbers(state):
@@ -552,6 +587,12 @@ def delete_session(token):
             conn.execute('DELETE FROM sessions WHERE token = ?', (token,))
 
 
+def delete_user_sessions(user_id):
+    with DB_LOCK:
+        with _connect() as conn:
+            conn.execute('DELETE FROM sessions WHERE user_id = ?', (user_id,))
+
+
 def all_registered_usernames():
     with DB_LOCK:
         with _connect() as conn:
@@ -577,6 +618,8 @@ def delete_user(user_id):
         with _connect() as conn:
             conn.execute('DELETE FROM sessions WHERE user_id = ?', (user_id,))
             conn.execute('DELETE FROM account_phones WHERE user_id = ?', (user_id,))
+            conn.execute('DELETE FROM game_rounds WHERE user_id = ?', (user_id,))
+            conn.execute('DELETE FROM music_uploads WHERE user_id = ?', (user_id,))
             conn.execute('DELETE FROM shared_chat_members WHERE user_id = ?', (user_id,))
             conn.execute('DELETE FROM user_states WHERE user_id = ?', (user_id,))
             conn.execute('DELETE FROM users WHERE id = ?', (user_id,))

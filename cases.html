@@ -262,6 +262,14 @@
               </div>
               <a href="/my/assets" class="btn btn-primary" id="drop-link">В профиль</a>
             </div>
+            <div id="case-dispose" hidden style="margin:12px 0;">
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                <button type="button" class="btn btn-default" id="case-keep">Оставить всё</button>
+                <button type="button" class="btn btn-default" id="case-select-all">Выбрать всё</button>
+                <button type="button" class="btn btn-primary" id="case-sell" disabled>Продать выбранное</button>
+              </div>
+              <p id="case-dispose-status" role="status"></p>
+            </div>
             <div class="case-multi-grid" id="case-multi-grid" style="display:none;"></div>
           </div>
           <section class="case-contents" aria-labelledby="case-contents-title">
@@ -296,6 +304,7 @@
       var dropBanner = document.getElementById('drop-banner');
       var selectedCase = null;
       var caseArt = {
+        imperial_reserve: ['heartlocket', 'algorithmcup', 38],
         mellstroy: ['preciouspeach', 'heartlocket', 141, '/img/case-mellstroy-cap.png'],
         neon_jackpot: ['lightsword', 'electricskull', 178],
         three_keys: ['gemsignet', 'genielamp', 213],
@@ -483,6 +492,62 @@
       var skipCheck = document.getElementById('case-skip-anim');
       var skipSpinBtn = document.getElementById('btn-skip-spin');
       var multiGrid = document.getElementById('case-multi-grid');
+      var disposeBar = document.getElementById('case-dispose');
+      var sellButton = document.getElementById('case-sell');
+      var selectAll = document.getElementById('case-select-all');
+      var keepButton = document.getElementById('case-keep');
+      var disposeStatus = document.getElementById('case-dispose-status');
+      var resultItems = [];
+      var selling = false;
+      function selectedPrizes() {
+        return Array.from(multiGrid.querySelectorAll('input:checked')).map(function (input) {
+          return resultItems[Number(input.value)];
+        });
+      }
+      function updateSale() {
+        var picked = selectedPrizes();
+        var total = picked.reduce(function (sum, item) { return sum + Math.round(item.price * 8000) / 10000; }, 0);
+        sellButton.disabled = selling || !picked.length;
+        sellButton.textContent = picked.length ? 'Продать ' + picked.length + ' за ' + tonAmount(total) + ' TON' : 'Продать выбранное';
+      }
+      multiGrid.addEventListener('change', updateSale);
+      selectAll.addEventListener('click', function () {
+        var boxes = Array.from(multiGrid.querySelectorAll('input:not(:disabled)'));
+        var checked = !boxes.every(function (input) { return input.checked; });
+        boxes.forEach(function (input) { input.checked = checked; });
+        updateSale();
+      });
+      keepButton.addEventListener('click', function () {
+        multiGrid.querySelectorAll('input').forEach(function (input) { input.checked = false; input.disabled = true; });
+        selectAll.disabled = keepButton.disabled = true;
+        disposeStatus.textContent = 'Призы сохранены в профиле.';
+        updateSale();
+      });
+      sellButton.addEventListener('click', async function () {
+        var items = selectedPrizes();
+        if (!items.length || selling) return;
+        var boxes = Array.from(multiGrid.querySelectorAll('input:checked'));
+        selling = selectAll.disabled = keepButton.disabled = true;
+        updateSale();
+        try {
+          var response = await fetch('/api/open_case/sell', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: items.map(function (item) { return { kind: item.kind, title: item.title }; }) }) });
+          var result = await response.json();
+          if (!result.ok) throw new Error(result.error);
+          boxes.forEach(function (input) {
+            input.checked = false;
+            input.disabled = true;
+            input.parentElement.textContent = 'Продано';
+          });
+          window.LocalFragmentRefreshHeader?.(result.state);
+          disposeStatus.textContent = 'Зачислено ' + tonAmount(result.payout) + ' TON. Остальные призы в профиле.';
+        } catch (error) {
+          disposeStatus.textContent = error.message || 'Не удалось продать призы';
+        } finally {
+          selling = selectAll.disabled = keepButton.disabled = false;
+          updateSale();
+        }
+      });
 
       function updateOpenBtnText() {
         if (!selectedCase) return;
@@ -507,6 +572,7 @@
       skipSpinBtn.addEventListener('click', function () { skipRequested = true; });
 
       function showCase(c) {
+        disposeBar.hidden = true;
         document.getElementById('case-rewards').innerHTML = caseRewards(c).map(function (reward) {
           var chance = reward.chance === undefined ? '' : '<div class="case-reward-chance">' +
             reward.chance.toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + '%</div>';
@@ -532,7 +598,7 @@
 
       document.querySelector('.cases-wrap').addEventListener('click', function (e) {
         var btn = e.target.closest('.case-select');
-        if (!btn || spinning) return;
+        if (!btn || spinning || selling) return;
         showCase(allCases.find(function (c) { return c.id === btn.dataset.case; }));
       });
 
@@ -581,7 +647,8 @@
       }
 
       confirmOpen.addEventListener('click', function () {
-        if (!selectedCase || spinning) return;
+        if (!selectedCase || spinning || selling) return;
+        disposeBar.hidden = true;
         spinning = true;
         confirmOpen.disabled = true;
         detailsError.hidden = true;
@@ -623,20 +690,27 @@
               drop.thumb ? '<img src="' + escapeHtml(drop.thumb) + '" style="width:74px;height:74px;object-fit:contain;">' :
                 '<span style="font-weight:700;font-size:15px;color:#fff;text-align:center;">' + escapeHtml(drop.title) + '</span>';
 
-            if (drops.length > 1) {
+            resultItems = drops;
+            disposeStatus.textContent = 'Выбранные призы можно продать за 80% их оценки.';
+            selectAll.disabled = keepButton.disabled = false;
+            disposeBar.hidden = !drops.some(function (item) { return item.kind !== 'ton'; });
+            if (drops.length > 1 || !disposeBar.hidden) {
               multiGrid.style.display = 'grid';
-              multiGrid.innerHTML = drops.map(function (d) {
+              multiGrid.innerHTML = drops.map(function (d, index) {
                 var ico = d.kind === 'ton' ? '<span class="case-ton-mark" style="font-size:14px;">TON</span>' :
                   (d.thumb ? '<img src="' + escapeHtml(d.thumb) + '" alt="" loading="lazy">' : '<span style="font-weight:700;font-size:12px;">' + escapeHtml(d.title) + '</span>');
                 return '<div class="case-multi-card">' +
                   '<div class="case-multi-art" style="background:' + escapeHtml(d.backdrop_bg || 'linear-gradient(135deg,#248bda,#1a2026)') + ';">' + ico + '</div>' +
                   '<div style="font-size:11.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">' + escapeHtml(d.title) + '</div>' +
                   '<div style="font-size:10.5px;color:#6ec0ff;">' + escapeHtml(d.rarity) + ' · ' + tonAmount(d.price) + ' TON</div>' +
+                  (d.kind === 'ton' ? '' : '<label style="margin:4px 0;"><input type="checkbox" value="' + index + '"> Продать</label>') +
                 '</div>';
               }).join('');
             } else {
               multiGrid.style.display = 'none';
+              multiGrid.replaceChildren();
             }
+            updateSale();
           }
 
           var strip = document.getElementById('case-strip');

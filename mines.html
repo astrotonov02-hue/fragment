@@ -8,6 +8,7 @@
   <link href="/css/bootstrap.min.css?3" rel="stylesheet">
   <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
   <link href="/css/auction.css?114" rel="stylesheet">
+  <link href="/css/arcade-games.css" rel="stylesheet">
   <style>
     body { background: #0f151f; color: #eef4fc; }
     .mn-wrap { max-width: 1040px; margin: 22px auto 64px; padding: 0 16px; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 18px; }
@@ -60,7 +61,7 @@
     .mn-stats { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; font-size: 13.5px; color: #9eb5cc; }
   </style>
 </head>
-<body class="emoji_image">
+<body class="emoji_image arcade mine-arcade">
   <div id="aj_content">
     <header class="tm-header with-tabs">
       <div class="tm-header-logo"><a href="/" class="tm-logo"><i class="tm-logo-icon"></i><i class="tm-logo-text"></i></a></div>
@@ -82,7 +83,7 @@
 
     <main class="mn-wrap">
       <section class="mn-card">
-        <h1 class="mn-title">💣 Мины</h1>
+        <h1 class="mn-title">Мины</h1>
         <div class="mn-sub">Доступно: <b id="mn-bal">0</b> TON</div>
 
         <label class="mn-lbl" for="mn-bet">Ставка (TON)</label>
@@ -104,7 +105,7 @@
           <button type="button" class="mn-mbtn" data-m="20">20</button>
         </div>
 
-        <button type="button" id="mn-action" class="mn-btn go">Начать игру</button>
+        <button type="button" id="mn-action" class="mn-btn go" disabled>Начать игру</button>
         <div id="mn-msg" style="margin-top:10px;font-size:13px;color:#9eb5cc;min-height:20px;"></div>
       </section>
 
@@ -112,6 +113,7 @@
         <div class="mn-stats">
           <span>Множитель: <b id="mn-mult" style="color:#58c4ff;">1.00x</b></span>
           <span>Выигрыш: <b id="mn-payout" style="color:#3ee08e;">0 TON</b></span>
+          <span id="mn-odds"></span>
         </div>
         <div class="mn-board" id="mn-board"></div>
       </section>
@@ -126,7 +128,7 @@
       var minesCount = 3;
       var revealed = [];
       var minesShown = [];
-      var busy = false;
+      var busy = true;
 
       var betInp = document.getElementById('mn-bet');
       var actBtn = document.getElementById('mn-action');
@@ -141,7 +143,25 @@
           document.getElementById('mn-bal').textContent = bal.toLocaleString('ru-RU', { maximumFractionDigits: 4 });
         }
       }
-      fetch('/api/state').then(function (r) { return r.json(); }).then(syncBal);
+      actBtn.disabled = true;
+      fetch('/api/state').then(function (r) { return r.json(); }).then(async function (state) {
+        syncBal(state);
+        if (!state.authenticated) return;
+        var res = await fetch('/api/mines/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+          .then(function (response) { return response.json(); });
+        if (!res.active) return;
+        active = true;
+        minesCount = res.mines_count;
+        betInp.value = res.bet;
+        revealed = res.revealed;
+        multEl.textContent = Number(res.mult).toFixed(2) + '×';
+        payEl.textContent = res.payout + ' TON';
+        actBtn.className = 'mn-btn cash';
+        actBtn.textContent = revealed.length ? 'Забрать ' + res.payout + ' TON' : 'Забрать (откройте клетку)';
+        msgEl.textContent = 'Игра восстановлена.';
+        renderBoard();
+      }).catch(function () { msgEl.textContent = 'Не удалось восстановить игру.'; })
+        .finally(function () { busy = false; actBtn.disabled = false; });
 
       document.querySelectorAll('.mn-preset').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -156,9 +176,13 @@
         if (!b || active) return;
         minesCount = parseInt(b.getAttribute('data-m'), 10) || 3;
         document.querySelectorAll('.mn-mbtn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        renderBoard();
       });
 
       function renderBoard() {
+        var safeChance = (25 - minesCount - revealed.length) / (25 - revealed.length) * 100;
+        document.getElementById('mn-odds').textContent = Number.isFinite(safeChance) && (active || !minesShown.length)
+          ? 'Безопасная клетка ' + safeChance.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%' : '';
         var html = '';
         for (var i = 0; i < 25; i++) {
           var isRev = revealed.indexOf(i) !== -1;
@@ -171,7 +195,8 @@
             ico = '<svg viewBox="0 0 24 24" fill="none"><path d="M6 4h12l4 5-10 11L2 9l4-5z" fill="#4cc3ff"/><path d="M6 4h12l-2 5H8L6 4z" fill="#9de2ff"/><path d="M8 9h8l-4 11L8 9z" fill="#2998e8"/></svg>';
           }
           else if (!active && minesShown.length) { cls += ' dim'; }
-          html += '<button type="button" class="' + cls + '" data-cell="' + i + '"' + (!active || isRev ? ' disabled' : '') + '>' + ico + '</button>';
+          html += '<button type="button" class="' + cls + '" data-cell="' + i + '" aria-label="Клетка ' + (i + 1) + '"' +
+            (!active || isRev ? ' disabled' : '') + '>' + ico + '</button>';
         }
         boardEl.innerHTML = html;
       }

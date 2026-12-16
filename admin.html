@@ -3,88 +3,243 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Owner Admin — Fragment</title>
+  <title>Панель управления — Fragment</title>
   <link href="/css/font-roboto.css?1" rel="stylesheet">
   <link href="/css/bootstrap.min.css?3" rel="stylesheet">
   <link href="/css/auction.css?114" rel="stylesheet">
   <style>
-    body { background: #0f151f; color: #eef4fc; font-family: Roboto, sans-serif; margin: 0; }
-    .adm-wrap { max-width: 1120px; margin: 28px auto 64px; padding: 0 16px; }
-    .adm-card {
-      background: #182230; border: 1px solid rgba(170,205,255,0.14);
-      border-radius: 18px; padding: 20px; box-shadow: 0 14px 40px rgba(0,0,0,0.35);
+    body.adm {
+      --base: #10131b;
+      --panel: #191e29;
+      --raised: #232938;
+      --line: #303747;
+      --ink: #f1f3fa;
+      --muted: #a9b3c7;
+      --accent: #c1b4ff;
+      --danger: #ffa3af;
+      color-scheme: dark;
+      background: radial-gradient(ellipse at 86% 0, #25213a, transparent 540px), var(--base) !important;
+      color: var(--ink);
+      margin: 0;
+      min-height: 100vh;
+      font: 14px/1.5 Roboto, "Segoe UI", sans-serif;
     }
-    .adm-gate { max-width: 400px; margin: 80px auto; text-align: center; }
+    .adm [hidden] { display: none !important; }
+    .adm a { color: inherit; }
+    .adm :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .adm .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+    .adm-wrap { max-width: 1280px; margin: auto; padding: 0 32px 54px; }
+    .adm-top {
+      min-height: 72px; border-bottom: 1px solid var(--line); display: flex;
+      align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .adm-brand {
+      color: var(--ink); display: flex; align-items: center; gap: 10px;
+      font-size: 15px; font-weight: 700;
+    }
+    .adm-brand img { width: 25px; height: 25px; filter: invert(1); }
+    .adm-heading, .adm-card-head {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+    }
+    .adm-heading { margin: 32px 0 19px; }
+    .adm-heading h1, .adm-gate h1 {
+      font-size: clamp(26px, 4vw, 38px); line-height: 1.15; margin: 0; font-weight: 700; letter-spacing: -.035em;
+    }
+    .adm-gate {
+      max-width: 416px; margin: clamp(32px, 12vh, 118px) auto; padding: 28px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
+    }
+    .adm-gate h1 { margin: 14px 0 20px; font-size: 27px; }
+    .adm-gate label { display: block; color: var(--muted); margin-bottom: 6px; }
+    .adm-gate .adm-btn { width: 100%; margin-top: 16px; }
+    .adm-lock, .adm-stat-icon {
+      display: grid; place-items: center; width: 40px; height: 40px; flex: none;
+      border-radius: 11px; background: #2c2844; color: var(--accent);
+    }
     .adm-inp {
-      width: 100%; background: #101722; border: 1px solid rgba(170,205,255,0.2);
-      border-radius: 10px; color: #fff; padding: 10px 12px; font-size: 14px; outline: none;
+      width: 100%; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line);
+      border-radius: 10px; background: var(--base); color: var(--ink); font: inherit;
     }
-    .adm-inp:focus { border-color: #54b2ff; }
+    .adm-inp::placeholder { color: var(--muted); }
     .adm-btn {
-      background: #248bda; border: 0; border-radius: 10px; color: #fff;
-      padding: 9px 15px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px;
+      padding: 0 13px; border: 1px solid transparent; border-radius: 10px; background: var(--accent);
+      color: #201830; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap;
     }
-    .adm-btn:hover { background: #359be8; }
-    .adm-btn.sec { background: #263344; color: #d5e2ee; }
-    .adm-btn.sec:hover { background: #324258; }
-    .adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .adm-stat { background: #182230; border: 1px solid rgba(170,205,255,0.12); border-radius: 14px; padding: 14px 16px; }
-    .adm-stat-lbl { font-size: 12px; color: #8da2b8; }
-    .adm-stat-val { font-size: 24px; font-weight: 800; color: #fff; margin-top: 4px; }
-    .adm-table-wrap { overflow-x: auto; }
-    table.adm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-    table.adm-tbl th { text-align: left; color: #8da2b8; font-weight: 600; padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    table.adm-tbl td { padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
-    .adm-pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: rgba(84,178,255,0.16); color: #6ec0ff; }
-    .adm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .adm-btn:hover { background: #d6ccff; }
+    .adm-btn.sec { border-color: var(--line); background: var(--raised); color: var(--ink); }
+    .adm-btn.sec:hover { background: #303849; color: var(--ink); text-decoration: none; }
+    .adm-btn:disabled { opacity: .6; cursor: wait; }
+    .adm-stats {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 24px;
+      border: 1px solid var(--line); background: var(--panel); border-radius: 16px;
+    }
+    .adm-stat { display: flex; align-items: center; gap: 13px; padding: 17px 19px; }
+    .adm-stat + .adm-stat { border-inline-start: 1px solid var(--line); }
+    .adm-stat-lbl { font-size: 12px; color: var(--muted); font-weight: 400; }
+    .adm-stat-val { margin: 0; font-size: 25px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .adm-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; }
+    .adm-card-head { padding: 17px 20px; }
+    .adm-card-head h2 { margin: 0; font-size: 19px; font-weight: 700; }
+    .adm-search { display: flex; align-items: center; color: var(--muted); position: relative; flex: 0 1 330px; }
+    .adm-search .ico { position: absolute; left: 12px; pointer-events: none; }
+    .adm-search input { padding-left: 37px; }
+    .adm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .adm-tbl th, .adm-tbl td { text-align: left; padding: 13px 10px; }
+    .adm-tbl tr > :first-child { padding-left: 20px; }
+    .adm-tbl tr > :last-child { padding-right: 20px; }
+    .adm-tbl th {
+      color: var(--muted); font-weight: 600; background: #1d2330;
+      border-block: 1px solid var(--line);
+    }
+    .adm-tbl th:last-child { text-align: right; }
+    .adm-tbl td { vertical-align: middle; border-top: 1px solid var(--line); }
+    .adm-tbl tbody tr:hover { background: #ffffff04; }
+    .adm-user { display: flex; gap: 11px; align-items: center; min-width: 0; }
+    .adm-avatar {
+      width: 37px; height: 37px; flex: none; display: grid; place-items: center;
+      border-radius: 12px; background: #302a48; color: #ded4ff; font-weight: 700;
+    }
+    .adm-avatar.tone-1 { background: #233844; color: #aee4ef; }
+    .adm-avatar.tone-2 { background: #3b2a3a; color: #f3c1dc; }
+    .adm-name { display: block; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+    .adm-handle { color: var(--accent) !important; overflow-wrap: anywhere; }
+    .adm-id, .adm-phone, .adm-unit { color: var(--muted); }
+    .adm-phone, .adm-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .adm-balances { display: grid; grid-template-columns: minmax(13ch, max-content) auto; gap: 1px 7px; align-items: baseline; }
+    .adm-amount { text-align: right; font-weight: 600; }
+    .adm-unit { font-size: 11px; }
+    .adm-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .adm-tags:empty { display: none; }
+    .adm-pill { border-radius: 5px; padding: 1px 5px; background: #302a48; color: #ded4ff; font-size: 10px; font-weight: 700; }
+    .adm-pill.danger { background: #462933; color: var(--danger); }
+    .adm-assets { display: flex; flex-wrap: wrap; gap: 5px; }
+    .adm-asset {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid var(--line);
+      border-radius: 7px; font-variant-numeric: tabular-nums;
+    }
+    .adm-asset .ico { width: 15px; height: 15px; color: var(--accent); }
+    .adm-actions { display: flex; justify-content: flex-end; gap: 6px; }
+    .adm-icon-btn { padding: 0; width: 38px; }
+    .adm-empty { text-align: center !important; color: var(--muted); padding-block: 34px !important; }
+    .adm-error { color: var(--danger); margin: 8px 0 0; }
+    .adm-error:empty { display: none; }
+    .adm-menu {
+      width: min(360px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 15px;
+      border: 1px solid var(--line); border-radius: 16px; color: var(--ink); background: var(--panel);
+      box-shadow: 0 20px 70px #080911a8;
+    }
+    .adm-menu::backdrop { background: #0809118a; }
+    .adm-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 10px 6px; }
+    .adm-menu-head h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+    .adm-menu-item {
+      display: flex; align-items: center; gap: 10px; width: 100%; min-height: 39px; padding: 7px 8px;
+      border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; text-align: left;
+    }
+    .adm-menu-item:hover { background: var(--raised); }
+    .adm-menu-item .ico { color: var(--accent); }
+    .adm-menu-item.danger, .adm-menu-item.danger .ico { color: var(--danger); }
+    .adm .lf-md { --local-card: var(--panel); --local-accent: var(--accent); max-height: calc(100dvh - 32px); overflow: auto; }
+    .adm .lf-md-inp { background: var(--base); color: var(--ink); }
+    .adm .lf-md-btn.pri:not(.danger) { color: #201830; }
+    @media (max-width: 900px) {
+      .adm-wrap { padding-inline: 18px; }
+      .adm-tbl th, .adm-tbl td { padding-inline: 7px; }
+      .adm-tbl tr > :first-child { padding-left: 12px; }
+      .adm-tbl tr > :last-child { padding-right: 12px; }
+      .adm-assets { display: grid; justify-items: start; }
+    }
+    @media (max-width: 690px) {
+      .adm-wrap { padding-inline: 12px; }
+      .adm-top { min-height: 56px; }
+      .adm-heading { margin-top: 21px; }
+      .adm-stat { display: block; padding: 10px; }
+      .adm-stat-icon { width: 29px; height: 29px; margin-bottom: 6px; }
+      .adm-stat-lbl { min-height: 2lh; }
+      .adm-stat-val { font-size: 21px; }
+      .adm-card-head { padding: 13px; }
+      .adm-search { flex-basis: 100%; }
+      .adm-tbl, .adm-tbl tbody { display: block; }
+      .adm-tbl thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+      .adm-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-top: 1px solid var(--line); padding: 12px; gap: 8px 6px; }
+      .adm-tbl tr > td { border: 0; padding: 0 !important; }
+      .adm-tbl .cell-user { grid-area: 1 / 1; }
+      .adm-tbl .cell-phone { grid-area: 2 / 1; }
+      .adm-tbl .cell-id { grid-area: 2 / 2; justify-self: end; }
+      .adm-tbl .cell-balance { grid-area: 3 / 1; }
+      .adm-tbl .cell-assets { grid-area: 3 / 2; justify-self: end; }
+      .adm-tbl .cell-actions { grid-area: 1 / 2; align-self: center; }
+      .adm-balances { grid-template-columns: max-content auto; }
+      .adm-assets { display: flex; justify-content: flex-end; }
+      .adm-tbl .adm-empty { grid-column: 1 / -1; }
+    }
   </style>
 </head>
-<body>
+<body class="adm">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5m-4-4a7.5 7.5 0 0 1 12.8-4.1L20 9M4 15l2.2 3.1A7.5 7.5 0 0 0 19 14"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-15a3 3 0 0 1 0 6m5 9v-2a4 4 0 0 0-3-3.9"/></symbol>
+    <symbol id="i-market" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M8 8V7a4 4 0 0 1 8 0v1"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3.1a7.5 7.5 0 1 1 13.5-4.4Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 12h16v8H4zm-1-4h18v4H3zm9 0v12m0-12H8.5a2.5 2.5 0 1 1 2.1-3.9L12 8Zm0 0h3.5a2.5 2.5 0 1 0-2.1-3.9L12 8Z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M11 17h2"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M15 9v5a2 2 0 0 0 4 0v-2a7 7 0 1 0-3 5.7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.1m6.9 0h.1m6.9 0h.1" stroke-width="3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 21s7-3.5 7-10V6l-7-3-7 3v5c0 6.5 7 10 7 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
+  </svg>
   <div class="adm-wrap">
-    <div id="gate-box" class="adm-card adm-gate">
-      <h2 style="margin:0 0 8px;font-weight:700;">Админ-панель</h2>
-      <p style="color:#8da2b8;font-size:13px;margin:0 0 16px;">Введите персональный код доступа</p>
-      <input type="password" id="adm-code" class="adm-inp" placeholder="Код доступа" autocomplete="off">
-      <div id="gate-err" style="color:#ff7b7b;font-size:12.5px;margin-top:8px;min-height:18px;"></div>
-      <button type="button" id="btn-unlock" class="adm-btn" style="width:100%;margin-top:8px;">Войти</button>
-    </div>
+    <header class="adm-top">
+      <div class="adm-brand"><img src="/img/fragment_icon.svg" alt="">Fragment</div>
+      <a href="/" class="adm-btn sec"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>На сайт</a>
+    </header>
 
-    <div id="panel-box" style="display:none;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
-        <div>
-          <h1 style="margin:0;font-size:24px;font-weight:800;">Панель управления Fragment</h1>
-          <div style="color:#8da2b8;font-size:13px;">Доступ для @clouder и @owner</div>
-        </div>
-        <div style="display:flex;gap:8px;">
-          <a href="/" class="adm-btn sec" style="text-decoration:none;">На сайт</a>
-          <button type="button" id="btn-refresh" class="adm-btn">Обновить</button>
-        </div>
+    <form id="gate-box" class="adm-gate">
+      <div class="adm-lock"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg></div>
+      <h1>Вход в панель управления</h1>
+      <label for="adm-code">Код доступа</label>
+      <input type="password" id="adm-code" class="adm-inp" autocomplete="off" required>
+      <p id="gate-err" class="adm-error" role="alert"></p>
+      <button type="submit" id="btn-unlock" class="adm-btn">Войти</button>
+    </form>
+
+    <main id="panel-box" hidden>
+      <div class="adm-heading">
+        <h1>Панель управления</h1>
+        <button type="button" id="btn-refresh" class="adm-btn sec"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>Обновить</button>
       </div>
+      <p id="panel-error" class="adm-error" role="alert"></p>
+      <dl class="adm-stats" id="adm-stats"></dl>
 
-      <div class="adm-stats" id="adm-stats"></div>
-
-      <div class="adm-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
-          <h3 style="margin:0;font-size:16px;font-weight:700;">Пользователи</h3>
-          <input type="search" id="adm-search" class="adm-inp" style="max-width:260px;" placeholder="Поиск @username или телефона...">
+      <section class="adm-card" aria-labelledby="accounts-title">
+        <div class="adm-card-head">
+          <h2 id="accounts-title">Пользователи</h2>
+          <div class="adm-search">
+            <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+            <input type="search" id="adm-search" class="adm-inp" aria-label="Поиск пользователей" placeholder="Имя, юзернейм, телефон или ID">
+          </div>
         </div>
-        <div class="adm-table-wrap">
-          <table class="adm-tbl">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Юзер</th>
-                <th>Телефон</th>
-                <th>TON / USDT / ★</th>
-                <th>Активы</th>
-                <th>Действия</th>
-              </tr>
-            </thead>
-            <tbody id="adm-users-body"></tbody>
-          </table>
-        </div>
+        <table class="adm-tbl">
+          <thead>
+            <tr><th scope="col">ID</th><th scope="col">Пользователь</th><th scope="col">Телефон</th><th scope="col">Баланс</th><th scope="col">Активы</th><th scope="col">Действия</th></tr>
+          </thead>
+          <tbody id="adm-users-body"></tbody>
+        </table>
+      </section>
+    </main>
+    <dialog id="adm-menu" class="adm-menu" aria-labelledby="adm-menu-title">
+      <div class="adm-menu-head">
+        <h2 id="adm-menu-title"></h2>
+        <form method="dialog"><button class="adm-btn sec adm-icon-btn" aria-label="Закрыть" autofocus><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></form>
       </div>
-    </div>
+      <div id="adm-menu-actions"></div>
+    </dialog>
   </div>
 
   <script src="/js/local-clone.js"></script>
@@ -105,85 +260,153 @@
         return { 'Content-Type': 'application/json', 'X-Admin-Token': admToken };
       }
 
-      function loadOverview() {
-        fetch('/api/admin/overview', { headers: { 'X-Admin-Token': admToken } })
-          .then(function (r) { return r.json(); })
-          .then(function (res) {
-            if (!res || !res.ok) {
-              admToken = '';
-              sessionStorage.removeItem('frag_owner_adm_token');
-              document.getElementById('panel-box').style.display = 'none';
-              document.getElementById('gate-box').style.display = 'block';
-              return;
-            }
-            document.getElementById('gate-box').style.display = 'none';
-            document.getElementById('panel-box').style.display = 'block';
-            usersCache = res.users || [];
-            currencies = res.currencies || ['TON', 'USDT'];
-            collections = res.collections || [];
-            document.getElementById('adm-stats').innerHTML =
-              '<div class="adm-stat"><div class="adm-stat-lbl">Пользователей</div><div class="adm-stat-val">' + usersCache.length + '</div></div>' +
-              '<div class="adm-stat"><div class="adm-stat-lbl">Лотов на маркете</div><div class="adm-stat-val">' + (res.listings_count || 0) + '</div></div>' +
-              '<div class="adm-stat"><div class="adm-stat-lbl">Личных чатов</div><div class="adm-stat-val">' + (res.chats_count || 0) + '</div></div>';
-            renderUsers();
-          });
+      var gate = document.getElementById('gate-box');
+      var panel = document.getElementById('panel-box');
+      var rows = document.getElementById('adm-users-body');
+      var search = document.getElementById('adm-search');
+      var refresh = document.getElementById('btn-refresh');
+      var menu = document.getElementById('adm-menu');
+      var menuActions = document.getElementById('adm-menu-actions');
+      var balanceFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+      var countFormat = new Intl.NumberFormat('ru-RU');
+
+      function icon(name) {
+        return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
+      }
+
+      function stat(name, label, value) {
+        return '<div class="adm-stat"><div class="adm-stat-icon">' + icon(name) + '</div>' +
+          '<div><dt class="adm-stat-lbl">' + label + '</dt><dd class="adm-stat-val">' + countFormat.format(value || 0) + '</dd></div></div>';
+      }
+
+      async function loadOverview() {
+        var error = document.getElementById('panel-error');
+        error.textContent = '';
+        refresh.disabled = true;
+        try {
+          var response = await fetch('/api/admin/overview', { headers: { 'X-Admin-Token': admToken } });
+          if (response.status === 401 || response.status === 403) {
+            admToken = '';
+            sessionStorage.removeItem('frag_owner_adm_token');
+            panel.hidden = true;
+            gate.hidden = false;
+            document.getElementById('gate-err').textContent = 'Введите код доступа ещё раз';
+            return;
+          }
+          var data = await response.json();
+          if (!data.ok) throw new Error(data.error);
+          gate.hidden = true;
+          panel.hidden = false;
+          usersCache = data.users || [];
+          currencies = data.currencies || ['TON', 'USDT'];
+          collections = data.collections || [];
+          document.getElementById('adm-stats').innerHTML =
+            stat('users', 'Пользователи', usersCache.length) +
+            stat('market', 'Лоты на маркете', data.listings_count) +
+            stat('chat', 'Личные чаты', data.chats_count);
+          renderUsers();
+        } catch {
+          (panel.hidden ? document.getElementById('gate-err') : error).textContent = 'Не удалось загрузить пользователей. Попробуйте ещё раз.';
+        } finally {
+          refresh.disabled = false;
+        }
+      }
+
+      function balance(value, unit, format) {
+        return '<span class="adm-amount">' + format.format(value || 0) + '</span><span class="adm-unit">' + unit + '</span>';
+      }
+
+      function asset(name, label, value) {
+        var count = countFormat.format(value || 0);
+        return '<span class="adm-asset" role="img" aria-label="' + label + ' ' + count + '" title="' + label + '">' +
+          icon(name) + count + '</span>';
       }
 
       function renderUsers() {
-        var q = (document.getElementById('adm-search').value || '').trim().toLowerCase();
-        var list = usersCache.filter(function (u) {
-          return !q || (u.username + ' ' + u.name + ' ' + u.phone).toLowerCase().indexOf(q) !== -1;
+        var query = search.value.trim().toLowerCase();
+        var list = usersCache.filter(function (user) {
+          return !query || [user.username, user.name, user.phone, '#' + user.id].join(' ').toLowerCase().includes(query);
         });
-        document.getElementById('adm-users-body').innerHTML = list.map(function (u) {
+        rows.innerHTML = list.map(function (user) {
+          var name = user.name || user.username;
+          var initials = Array.from(name.replace(/^@/, '').trim()).slice(0, 2).join('').toLocaleUpperCase('ru-RU');
+          var premium = user.premium_lifetime || user.premium_months >= 9999 ? 'Premium навсегда' :
+            user.premium_months > 0 ? 'Premium ' + Number(user.premium_months) + ' мес.' : '';
+          var tags = (user.is_creator ? '<span class="adm-pill">Создатель</span>' : '') +
+            (user.banned ? '<span class="adm-pill danger">Заблокирован</span>' : '') +
+            (premium ? '<span class="adm-pill">' + premium + '</span>' : '');
+          var handle = esc(user.username);
+          var attrs = ' data-id="' + user.id + '" data-u="' + handle + '"';
           return '<tr>' +
-            '<td>' + u.id + '</td>' +
-            '<td><div><b>' + esc(u.name) + '</b> ' + (u.is_creator ? '<span class="adm-pill">✓ Создатель</span>' : '') + (u.banned ? ' <span class="adm-pill" style="background:rgba(255,90,90,0.2);color:#ff8a8a;">BANNED</span>' : '') + '</div>' +
-              '<a href="/u/' + esc(u.username.replace(/^@/, '')) + '" style="color:#54b2ff;font-size:12px;">' + esc(u.username) + '</a></td>' +
-            '<td style="font-family:Consolas,monospace;font-size:12px;">' + esc(u.phone) + '</td>' +
-            '<td><b>' + Number(u.ton_balance || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + '</b> TON · ' +
-              Number(u.usdt_balance || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' USDT · ' +
-              Number(u.stars_balance || 0).toLocaleString('ru-RU') + ' ★' +
-              ((u.premium_lifetime || u.premium_months >= 9999) ? ' <span class="adm-pill">Prem Lifetime</span>' : (u.premium_months > 0 ? ' <span class="adm-pill">Prem ' + u.premium_months + 'м</span>' : '')) + '</td>' +
-            '<td style="font-size:12px;color:#9fb2c7;">🎁 ' + u.gifts_count + ' · 📱 ' + u.numbers_count + ' · 💎 ' + u.usernames_count + '</td>' +
-            '<td><div class="adm-actions">' +
-              '<button type="button" class="adm-btn js-grant" data-id="' + u.id + '" data-u="' + esc(u.username) + '">Выдать</button>' +
-              '<button type="button" class="adm-btn sec js-pw" data-id="' + u.id + '" data-u="' + esc(u.username) + '">Пароль</button>' +
-              '<button type="button" class="adm-btn sec js-cr" data-id="' + u.id + '">Создатель</button>' +
-              '<button type="button" class="adm-btn sec js-ban" data-id="' + u.id + '" data-banned="' + Boolean(u.banned) + '" style="color:#ff9a9a;">' + (u.banned ? 'Разбан' : 'Бан') + '</button>' +
-              '<button type="button" class="adm-btn sec js-rst" data-id="' + u.id + '" data-u="' + esc(u.username) + '" style="color:#ffce75;">Обнулить</button>' +
-              (u.username.toLowerCase() !== '@owner' ? '<button type="button" class="adm-btn sec js-del-usr" data-id="' + u.id + '" data-u="' + esc(u.username) + '" style="background:rgba(235,87,87,0.2);color:#ff8a8a;">Удалить</button>' : '') +
-            '</div></td>' +
-          '</tr>';
-        }).join('');
+            '<td class="cell-id adm-id">#' + user.id + '</td>' +
+            '<td class="cell-user"><div class="adm-user"><span class="adm-avatar tone-' + (user.id % 3) + '" aria-hidden="true">' + esc(initials) + '</span>' +
+            '<div><strong class="adm-name">' + esc(name) + '</strong><a class="adm-handle" href="/u/' + encodeURIComponent(user.username.replace(/^@/, '')) + '">' + handle + '</a>' +
+            '<div class="adm-tags">' + tags + '</div></div></div></td>' +
+            '<td class="cell-phone adm-phone">' + esc(user.phone || '—') + '</td>' +
+            '<td class="cell-balance"><div class="adm-balances">' + balance(user.ton_balance, 'TON', balanceFormat) +
+            balance(user.usdt_balance, 'USDT', balanceFormat) + balance(user.stars_balance, 'Stars', countFormat) + '</div></td>' +
+            '<td class="cell-assets"><div class="adm-assets">' + asset('gift', 'Подарки', user.gifts_count) +
+            asset('phone', 'Номера', user.numbers_count) + asset('tag', 'Юзернеймы', user.usernames_count) + '</div></td>' +
+            '<td class="cell-actions"><div class="adm-actions">' +
+            '<button type="button" class="adm-btn js-grant"' + attrs + '>' + icon('plus') + 'Выдать</button>' +
+            '<button type="button" class="adm-btn sec adm-icon-btn js-more" data-id="' + user.id + '" aria-haspopup="dialog" aria-label="Действия с ' + handle + '">' + icon('more') + '</button>' +
+            '</div></td></tr>';
+        }).join('') || '<tr><td class="adm-empty" colspan="6">' + (query ? 'Пользователи по этому запросу не найдены.' : 'Пользователей пока нет.') + '</td></tr>';
       }
 
-      document.getElementById('btn-unlock').addEventListener('click', function () {
-        var code = document.getElementById('adm-code').value;
-        var errEl = document.getElementById('gate-err');
-        errEl.textContent = '';
-        fetch('/api/admin/auth', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: code })
-        }).then(function (r) { return r.json(); }).then(function (res) {
-          if (!res || !res.ok) {
-            errEl.textContent = (res && res.error) || 'Доступ запрещён';
+      function showActions(user) {
+        var attrs = ' data-id="' + user.id + '" data-u="' + esc(user.username) + '"';
+        function item(name, label, classes, extra) {
+          return '<button type="button" class="adm-menu-item ' + classes + '"' + attrs + (extra || '') + '>' + icon(name) + label + '</button>';
+        }
+        document.getElementById('adm-menu-title').textContent = user.username;
+        menuActions.innerHTML =
+          item('lock', 'Сменить пароль', 'js-pw') +
+          item('shield', user.is_creator ? 'Снять статус создателя' : 'Назначить создателем', 'js-cr') +
+          item('ban', user.banned ? 'Разблокировать' : 'Заблокировать', user.banned ? 'js-ban' : 'js-ban danger', ' data-banned="' + Boolean(user.banned) + '"') +
+          item('refresh', 'Обнулить аккаунт', 'js-rst danger') +
+          (user.username.toLowerCase() !== '@owner' ? item('trash', 'Удалить аккаунт', 'js-del-usr danger') : '');
+        menu.showModal();
+      }
+
+      gate.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var unlock = document.getElementById('btn-unlock');
+        var error = document.getElementById('gate-err');
+        error.textContent = '';
+        unlock.disabled = true;
+        try {
+          var response = await fetch('/api/admin/auth', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: document.getElementById('adm-code').value })
+          });
+          var data = await response.json();
+          if (!data.ok) {
+            error.textContent = data.error || 'Доступ запрещён';
             return;
           }
-          admToken = res.token;
+          admToken = data.token;
           sessionStorage.setItem('frag_owner_adm_token', admToken);
-          loadOverview();
-        }).catch(function () {
-          errEl.textContent = 'Ошибка соединения с сервером';
-        });
+          document.getElementById('adm-code').value = '';
+          await loadOverview();
+        } catch {
+          error.textContent = 'Не удалось связаться с сервером';
+        } finally {
+          unlock.disabled = false;
+        }
       });
 
-      document.getElementById('adm-code').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') document.getElementById('btn-unlock').click();
+      refresh.addEventListener('click', loadOverview);
+      search.addEventListener('input', renderUsers);
+      rows.addEventListener('click', function (event) {
+        var button = event.target.closest('.js-more');
+        if (!button) return;
+        var user = usersCache.find(function (entry) { return entry.id === Number(button.dataset.id); });
+        if (user) showActions(user);
       });
-      document.getElementById('btn-refresh').addEventListener('click', loadOverview);
-      document.getElementById('adm-search').addEventListener('input', renderUsers);
 
-      document.getElementById('adm-users-body').addEventListener('click', function (e) {
+      document.querySelector('.adm-wrap').addEventListener('click', function (e) {
+        if (e.target.closest('#adm-menu-actions button')) menu.close();
         var gb = e.target.closest('.js-grant');
         if (gb) {
           var uid = parseInt(gb.getAttribute('data-id'), 10);
@@ -269,6 +492,7 @@
           window.LocalFragmentConfirm && window.LocalFragmentConfirm({
             title: 'Обнулить аккаунт ' + rU + '?',
             subtitle: 'Балансы и активы будут сброшены.',
+            danger: true,
             okText: 'Обнулить'
           }).then(function (ok) {
             if (!ok) return;
@@ -288,6 +512,7 @@
           window.LocalFragmentConfirm && window.LocalFragmentConfirm({
             title: 'Удалить аккаунт ' + dU + '?',
             subtitle: 'Аккаунт и все его данные будут удалены безвозвратно.',
+            danger: true,
             okText: 'Удалить'
           }).then(function (ok) {
             if (!ok) return;

@@ -8,61 +8,9 @@
   <link href="/css/bootstrap.min.css?3" rel="stylesheet">
   <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
   <link href="/css/auction.css?114" rel="stylesheet">
-  <style>
-    body { background: #0f151f; color: #eef4fc; }
-    .cr-wrap { max-width: 1100px; margin: 22px auto 64px; padding: 0 16px; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 18px; }
-    @media (max-width: 860px) { .cr-wrap { grid-template-columns: 1fr; } }
-    .cr-card {
-      background: #182230; border: 1px solid rgba(170,205,255,0.14);
-      border-radius: 20px; padding: 18px; box-shadow: 0 14px 36px rgba(0,0,0,0.34);
-    }
-    .cr-title { font-size: 20px; font-weight: 800; margin: 0 0 4px; }
-    .cr-sub { font-size: 13px; color: #8da2b8; margin-bottom: 14px; }
-    .cr-lbl { font-size: 12px; color: #8da2b8; margin-bottom: 6px; display: block; }
-    .cr-inp {
-      width: 100%; background: #101722; border: 1px solid rgba(170,205,255,0.2);
-      border-radius: 10px; color: #fff; padding: 10px 12px; font-size: 15px; font-weight: 700; outline: none;
-    }
-    .cr-inp:focus { border-color: #54b2ff; }
-    .cr-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 14px; }
-    .cr-preset {
-      background: #202c3d; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
-      color: #cfe0f2; padding: 6px 0; font-size: 12px; font-weight: 700; cursor: pointer;
-    }
-    .cr-preset:hover { background: #29384d; color: #fff; }
-    .cr-btn {
-      width: 100%; border: 0; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 800;
-      cursor: pointer; transition: transform .1s, background .15s;
-    }
-    .cr-btn:active { transform: scale(0.98); }
-    .cr-btn.go { background: linear-gradient(135deg, #248bda, #4ba8f5); color: #fff; }
-    .cr-btn.cash { background: linear-gradient(135deg, #1ea965, #34d386); color: #092014; }
-    .cr-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .cr-stage {
-      position: relative; height: 390px; border-radius: 18px; overflow: hidden;
-      background: radial-gradient(circle at 70% 25%, rgba(36,139,218,0.18), #0c111a 75%);
-      border: 1px solid rgba(170,205,255,0.12);
-    }
-    #cr-canvas { width: 100%; height: 100%; display: block; }
-    .cr-mult-overlay {
-      position: absolute; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; pointer-events: none;
-    }
-    .cr-mult { font-size: clamp(42px, 6vw, 66px); font-weight: 900; letter-spacing: -0.03em; text-shadow: 0 6px 24px rgba(0,0,0,0.6); }
-    .cr-mult.fly { color: #58c4ff; }
-    .cr-mult.win { color: #3ee08e; }
-    .cr-mult.boom { color: #ff6b7a; }
-    .cr-status-txt { font-size: 14px; font-weight: 700; margin-top: 4px; color: #b9cde0; }
-    .cr-hist { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
-    .cr-chip {
-      padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700;
-      background: rgba(255,255,255,0.07); color: #a7bfd6;
-    }
-    .cr-chip.hi { background: rgba(52,211,134,0.16); color: #4ce59b; }
-    .cr-chip.lo { background: rgba(255,107,122,0.16); color: #ff8592; }
-  </style>
+  <link href="/css/arcade-games.css" rel="stylesheet">
 </head>
-<body class="emoji_image">
+<body class="emoji_image arcade rocket-arcade">
   <div id="aj_content">
     <header class="tm-header with-tabs">
       <div class="tm-header-logo"><a href="/" class="tm-logo"><i class="tm-logo-icon"></i><i class="tm-logo-text"></i></a></div>
@@ -82,205 +30,138 @@
       <div class="tm-header-actions tm-header-actions-wide"></div>
     </header>
 
-    <main class="cr-wrap">
-      <section class="cr-card">
-        <h1 class="cr-title">🚀 Ракетка</h1>
-        <div class="cr-sub">Доступно: <b id="cr-bal">0</b> TON</div>
-
-        <label class="cr-lbl" for="cr-bet">Ставка (TON)</label>
-        <input type="number" id="cr-bet" class="cr-inp" value="5" min="0.1" step="0.1">
-        <div class="cr-presets">
-          <button type="button" class="cr-preset" data-pct="0.25">25%</button>
-          <button type="button" class="cr-preset" data-pct="0.5">50%</button>
-          <button type="button" class="cr-preset" data-amt="10">10 TON</button>
-          <button type="button" class="cr-preset" data-pct="1">MAX</button>
-        </div>
-
-        <label class="cr-lbl" for="cr-auto">Авто-вывод (x, необязательно)</label>
-        <input type="number" id="cr-auto" class="cr-inp" placeholder="Например: 2.00" min="1.05" step="0.05" style="margin-bottom:14px;">
-
-        <button type="button" id="cr-action" class="cr-btn go">Запустить ракетку</button>
-        <div id="cr-msg" style="margin-top:10px;font-size:13px;color:#9eb5cc;min-height:20px;"></div>
+    <main class="arcade-layout">
+      <section class="arcade-panel">
+        <h1>Ракетка</h1>
+        <p class="arcade-note">Заберите ставку до остановки полёта. Автовывод срабатывает на выбранном множителе.</p>
+        <p class="arcade-note" id="cr-bal">Загрузка баланса…</p>
+        <label class="arcade-field">Ставка, TON<input id="cr-bet" type="number" value="1" min="0.1" step="0.1"></label>
+        <label class="arcade-field">Автовывод, ×<input id="cr-auto" type="number" min="1.05" max="100" step="0.01" placeholder="По желанию"></label>
+        <div class="arcade-actions"><button id="cr-action" class="arcade-btn primary" type="button" disabled>Запуск</button></div>
+        <p id="cr-msg" class="arcade-status" role="status"></p>
       </section>
-
-      <section class="cr-card">
-        <div class="cr-stage">
-          <canvas id="cr-canvas"></canvas>
-          <div class="cr-mult-overlay">
-            <div class="cr-mult fly" id="cr-mult">1.00x</div>
-            <div class="cr-status-txt" id="cr-status">Готово к запуску</div>
-          </div>
+      <section class="arcade-panel">
+        <div class="rocket-stage" id="cr-stage"><canvas id="cr-canvas" aria-hidden="true"></canvas>
+          <div class="rocket-readout"><strong id="cr-mult">1,00×</strong><span id="cr-status">На стартовой площадке</span></div>
         </div>
-        <div class="cr-hist" id="cr-hist"></div>
+        <div class="arcade-rounds" id="cr-recent" aria-label="Последние полёты"></div>
       </section>
     </main>
   </div>
 
   <script src="/js/local-clone.js"></script>
   <script>
-    (function () {
-      var bal = 0;
-      var flying = false;
-      var curBet = 0;
-      var curMult = 1.0;
-      var pollTimer = null;
-      var animFrame = null;
-      var startTs = 0;
-      var recent = [];
-
-      var betInp = document.getElementById('cr-bet');
-      var autoInp = document.getElementById('cr-auto');
-      var actBtn = document.getElementById('cr-action');
-      var multEl = document.getElementById('cr-mult');
-      var statEl = document.getElementById('cr-status');
-      var msgEl = document.getElementById('cr-msg');
-      var canvas = document.getElementById('cr-canvas');
-      var ctx = canvas.getContext('2d');
-
-      function syncBal(st) {
-        if (st && st.user) {
-          bal = Number(st.user.ton_balance || 0);
-          document.getElementById('cr-bal').textContent = bal.toLocaleString('ru-RU', { maximumFractionDigits: 4 });
-        }
+    (() => {
+      const get = id => document.getElementById(id);
+      const bet = get('cr-bet'), auto = get('cr-auto'), button = get('cr-action'), message = get('cr-msg');
+      const stage = get('cr-stage'), canvas = get('cr-canvas'), ctx = canvas.getContext('2d');
+      let state, running = false, busy = true, started = 0, speed = .21, settledAt = 1, pendingTick;
+      const format = (number, places=2) => Number(number).toLocaleString('ru-RU', {minimumFractionDigits:places,maximumFractionDigits:places});
+      async function post(action, payload = {}) {
+        const response = await fetch('/api/crash/' + action, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        const result = await response.json();
+        if (!result.ok) throw new Error(result.error);
+        return result;
       }
-      fetch('/api/state').then(function (r) { return r.json(); }).then(syncBal);
-
-      document.querySelectorAll('.cr-preset').forEach(function (b) {
-        b.addEventListener('click', function () {
-          if (flying) return;
-          if (b.dataset.amt) betInp.value = b.dataset.amt;
-          else {
-            var p = parseFloat(b.dataset.pct || '0.5');
-            betInp.value = Math.max(0.1, Math.floor(bal * p * 100) / 100);
+      function sync(next) {
+        state=next;
+        window.LocalFragmentRefreshHeader?.(state);
+        get('cr-bal').textContent='Баланс ' + format(state.user.ton_balance,4) + ' TON';
+        get('cr-recent').replaceChildren(...state.history.filter(entry=>entry.action.startsWith('Crash')).slice(0,8).map(entry=>{
+          const chip=document.createElement('span');chip.textContent=entry.action.match(/([\d.]+)x/)?.[1] + '× · ' + entry.amount;return chip;
+        }));
+      }
+      function controls() { button.disabled=busy || !state?.authenticated; bet.disabled=auto.disabled=busy || running; }
+      function report(result) {
+        if(result.state)sync(result.state);
+        if(result.active){
+          if(!running){bet.value=result.bet;auto.value=result.auto || '';}
+          running=true; started=performance.now()-result.elapsed*1000; speed=result.speed;
+          stage.dataset.outcome='flight'; get('cr-status').textContent='В полёте';
+        } else {
+          running=false;
+          if(result.crashed !== undefined){
+            settledAt=result.crashed?result.crash_at:result.mult;
+            stage.dataset.outcome=result.crashed?'crash':'done';
+            get('cr-status').textContent=result.crashed?'Связь потеряна':'Вывод выполнен';
+            message.textContent=result.crashed?'Полёт остановился на ' + format(settledAt) + '×':'Получено ' + format(result.payout,4) + ' TON';
           }
-        });
-      });
-
-      function pushHist(val, won) {
-        recent.unshift({ val: val, won: won });
-        if (recent.length > 14) recent.pop();
-        document.getElementById('cr-hist').innerHTML = recent.map(function (h) {
-          return '<span class="cr-chip ' + (h.won ? 'hi' : 'lo') + '">' + Number(h.val).toFixed(2) + 'x</span>';
-        }).join('');
+          button.textContent='Запуск';
+        }
+        controls();
       }
-
-      function drawCurve(mult, crashed) {
-        var w = canvas.width = canvas.clientWidth;
-        var h = canvas.height = canvas.clientHeight;
-        ctx.clearRect(0, 0, w, h);
-        var p = Math.min(1, Math.log(Math.max(1, mult)) / Math.log(8));
-        var xEnd = 36 + (w - 86) * p;
-        var yEnd = h - 36 - (h - 90) * Math.pow(p, 0.85);
-        ctx.beginPath();
-        ctx.moveTo(36, h - 36);
-        ctx.quadraticCurveTo(36 + (xEnd - 36) * 0.55, h - 36, xEnd, yEnd);
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = crashed ? '#ff6b7a' : '#4fb7ff';
+      function tick() {
+        if(!running || busy || pendingTick)return;
+        pendingTick=post('tick').then(report).catch(error=>{message.textContent=error.message;}).finally(()=>{pendingTick=null;});
+      }
+      setInterval(tick,250);
+      function draw(mult) {
+        const width=canvas.clientWidth,height=canvas.clientHeight, ratio=window.devicePixelRatio || 1;
+        if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
+          canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+        }
+        ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+        const left=48, right=Math.max(left+20,width-18), top=114,bottom=height-34;
+        ctx.strokeStyle='#293e51';ctx.lineWidth=1;ctx.beginPath();
+        for(let i=0;i<=6;i++){const x=left+(right-left)*i/6;ctx.moveTo(x,top);ctx.lineTo(x,bottom);}
+        for(let i=0;i<=4;i++){const y=top+(bottom-top)*i/4;ctx.moveTo(left,y);ctx.lineTo(right,y);}
         ctx.stroke();
-
-        ctx.font = '26px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(crashed ? '💥' : '🚀', xEnd, yEnd);
-      }
-      drawCurve(1, false);
-
-      function stopLoops() {
-        flying = false;
-        clearInterval(pollTimer);
-        cancelAnimationFrame(animFrame);
-        actBtn.disabled = false;
-        actBtn.className = 'cr-btn go';
-        actBtn.textContent = 'Запустить ракетку';
-      }
-
-      function doCashout() {
-        if (!flying) return;
-        actBtn.disabled = true;
-        fetch('/api/crash/cashout', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: '{}'
-        }).then(function (r) { return r.json(); }).then(function (res) {
-          stopLoops();
-          if (res.state) { syncBal(res.state); window.LocalFragmentRefreshHeader?.(res.state); }
-          if (!res.ok) { msgEl.textContent = res.error || 'Ошибка'; return; }
-          if (res.crashed) {
-            multEl.className = 'cr-mult boom';
-            multEl.textContent = Number(res.crash_at).toFixed(2) + 'x';
-            statEl.textContent = 'Ракета взорвалась!';
-            drawCurve(res.crash_at, true);
-            pushHist(res.crash_at, false);
-          } else {
-            multEl.className = 'cr-mult win';
-            multEl.textContent = Number(res.mult).toFixed(2) + 'x';
-            statEl.textContent = 'Забрано +' + Number(res.payout).toLocaleString('ru-RU', { maximumFractionDigits: 4 }) + ' TON!';
-            pushHist(res.mult, true);
-          }
-        });
-      }
-
-      function tickServer() {
-        if (!flying) return;
-        fetch('/api/crash/tick', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: '{}'
-        }).then(function (r) { return r.json(); }).then(function (res) {
-          if (!flying || !res.ok) return;
-          if (res.crashed) {
-            stopLoops();
-            if (res.state) { syncBal(res.state); window.LocalFragmentRefreshHeader?.(res.state); }
-            multEl.className = 'cr-mult boom';
-            multEl.textContent = Number(res.crash_at).toFixed(2) + 'x';
-            statEl.textContent = 'Взорвалась на ' + Number(res.crash_at).toFixed(2) + 'x';
-            drawCurve(res.crash_at, true);
-            pushHist(res.crash_at, false);
-          }
-        });
-      }
-
-      function loopFrame() {
-        if (!flying) return;
-        var elapsed = (Date.now() - startTs) / 1000;
-        curMult = Math.max(1.0, Math.exp(0.14 * elapsed));
-        multEl.className = 'cr-mult fly';
-        multEl.textContent = curMult.toFixed(2) + 'x';
-        var pot = Math.round(curBet * curMult * 100) / 100;
-        actBtn.textContent = 'Забрать ' + pot + ' TON';
-        drawCurve(curMult, false);
-        var autoX = parseFloat(autoInp.value || '0');
-        if (autoX >= 1.05 && curMult >= autoX) {
-          doCashout();
-          return;
+        const upper=Math.max(2,Math.ceil(mult)), t=Math.log(mult), span=Math.max(Math.log(2),t), crashed=stage.dataset.outcome==='crash';
+        ctx.fillStyle='#a1b7c8';ctx.font='11px Roboto, sans-serif';
+        for(let i=0;i<=4;i++){const y=bottom-(bottom-top)*i/4;ctx.fillText(format(1+(upper-1)*i/4,1)+'×',7,y+3);}
+        for(let i=0;i<=6;i++){const x=left+(right-left)*i/6;ctx.fillText(format(span/speed*i/6,1)+' с',x-11,bottom+17);}
+        ctx.lineWidth=3;ctx.strokeStyle=crashed?'#ff9b9d':'#9dedf5';ctx.beginPath();
+        let x=left,y=bottom;
+        for(let i=0;i<=30;i++){
+          const t0=t*i/30;x=left+(right-left)*t0/span;y=bottom-(bottom-top)*(Math.exp(t0)-1)/(upper-1);
+          if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y);
         }
-        animFrame = requestAnimationFrame(loopFrame);
-      }
-
-      actBtn.addEventListener('click', function () {
-        if (flying) { doCashout(); return; }
-        var bet = parseFloat(betInp.value || '0');
-        if (!(bet >= 0.1)) { msgEl.textContent = 'Минимальная ставка 0.1 TON'; return; }
-        actBtn.disabled = true;
-        msgEl.textContent = '';
-        fetch('/api/crash/start', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ bet: bet })
-        }).then(function (r) { return r.json(); }).then(function (res) {
-          if (!res || !res.ok) {
-            actBtn.disabled = false;
-            msgEl.textContent = (res && res.error) || 'Не удалось запустить';
-            return;
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(x,y);
+        if(crashed){
+          ctx.strokeStyle='#ff9b9d';ctx.lineWidth=2;
+          for(let index=0;index<8;index++){
+            const angle=index*Math.PI/4;
+            ctx.beginPath();ctx.moveTo(Math.cos(angle)*4,Math.sin(angle)*4);
+            ctx.lineTo(Math.cos(angle)*12,Math.sin(angle)*12);ctx.stroke();
           }
-          if (res.state) { syncBal(res.state); window.LocalFragmentRefreshHeader?.(res.state); }
-          flying = true;
-          curBet = res.bet;
-          startTs = Date.now();
-          actBtn.disabled = false;
-          actBtn.className = 'cr-btn cash';
-          statEl.textContent = 'Полёт... Жмите Забрать!';
-          pollTimer = setInterval(tickServer, 220);
-          loopFrame();
-        }).catch(function () { actBtn.disabled = false; });
+        }else{
+          ctx.rotate(Math.atan2(-(bottom-top)*Math.exp(t)/(upper-1),(right-left)/span));
+          ctx.fillStyle='#ffbf84';ctx.beginPath();ctx.moveTo(-8,-3);ctx.lineTo(-18,0);ctx.lineTo(-8,3);ctx.fill();
+          ctx.fillStyle='#c8f9ff';ctx.beginPath();ctx.moveTo(12,0);ctx.quadraticCurveTo(6,-6,-5,-5);
+          ctx.lineTo(-10,-8);ctx.lineTo(-8,0);ctx.lineTo(-10,8);ctx.lineTo(-5,5);ctx.quadraticCurveTo(6,6,12,0);ctx.fill();
+          ctx.fillStyle='#416783';ctx.beginPath();ctx.arc(4,0,2.4,0,Math.PI*2);ctx.fill();
+        }
+        ctx.restore();
+      }
+      let lastPaint=0;
+      function frame(ts){
+        if(ts-lastPaint>=32){
+          lastPaint=ts;
+          const mult=running?Math.min(100,Math.exp(speed*Math.max(0,ts-started)/1000)):settledAt;
+          get('cr-mult').textContent=format(mult)+'×';
+          if(running)button.textContent='Забрать · '+format(Number(bet.value)*mult)+' TON';
+          draw(mult);
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      button.addEventListener('click',async()=>{
+        if(busy)return;
+        const cashout=running;busy=true;controls();message.textContent='';
+        try {
+          if(pendingTick)await pendingTick;
+          if(cashout && !running)return;
+          if(cashout)report(await post('cashout'));
+          else {settledAt=1;report(await post('start',{bet:bet.value,auto:auto.value}));}
+        } catch(error) {message.textContent=error.message;}
+        finally {busy=false;controls();}
       });
+      fetch('/api/state').then(response=>response.json()).then(async initial=>{
+        sync(initial);
+        if(initial.authenticated)report(await post('tick'));
+      }).catch(error=>{message.textContent=error.message;}).finally(()=>{busy=false;controls();});
     })();
   </script>
 </body>
