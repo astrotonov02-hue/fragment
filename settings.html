@@ -97,6 +97,13 @@
     .set-save { width: 100%; margin-top: 4px; padding: 10px 12px; border-radius: 12px; font-weight: 700; }
     .set-status { margin: 7px 0 0; color: var(--set-muted); font-size: 13px; }
     .set-status:empty { display: none; }
+    .set-avatar-row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+    .set-avatar-prev { width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(180deg,#64b5ff,#0a84ff); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; color: #fff; overflow: hidden; flex-shrink: 0; }
+    .set-avatar-prev img { width: 100%; height: 100%; object-fit: cover; }
+    .set-prem-em-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .set-prem-em-btn { background: rgba(255,255,255,0.06); border: 1.5px solid transparent; border-radius: 9px; padding: 6px 9px; cursor: pointer; font-size: 13px; color: #fff; display: inline-flex; align-items: center; gap: 4px; }
+    .set-prem-em-btn.active { border-color: var(--local-accent, #54b2ff); background: rgba(84,178,255,0.16); }
+    .set-prem-em-btn img { width: 18px; height: 18px; object-fit: contain; }
     .set-phone-note { margin: 0 0 12px; color: var(--set-muted); font-size: 13px; }
     #account-phone[hidden], #account-phone [hidden] { display: none; }
     @media (max-width: 760px) { .set-form { grid-template-columns: minmax(0, 1fr); } }
@@ -180,8 +187,24 @@
           <div class="set-field"><label for="set-name">Имя</label><input type="text" id="set-name" class="set-input"></div>
           <div class="set-field"><label for="set-username">Юзернейм</label><input type="text" id="set-username" class="set-input"></div>
           <div class="set-field"><label for="set-status">Статус</label><input type="text" id="set-status" class="set-input"></div>
-          <div class="set-field"><label for="set-bio">О себе</label><textarea id="set-bio" class="set-input" rows="2"></textarea></div>
-          <div class="set-field"><label for="set-emoji">Символ аватара</label><input type="text" id="set-emoji" class="set-input" placeholder="Первая буква имени по умолчанию"></div>
+          <div class="set-field">
+            <label for="set-bio" style="display:flex;justify-content:space-between;"><span>О себе</span><span id="set-bio-cnt" style="color:var(--set-muted);font-weight:500;">0 / 70</span></label>
+            <textarea id="set-bio" class="set-input" rows="2" maxlength="70"></textarea>
+          </div>
+          <div class="set-field">
+            <label>Фото профиля (аватар)</label>
+            <div class="set-avatar-row">
+              <div class="set-avatar-prev" id="set-avatar-prev">D</div>
+              <input type="file" id="set-avatar-file" accept="image/*" style="display:none;">
+              <button type="button" class="btn btn-default" id="btn-pick-avatar" style="border-radius:10px;">Загрузить фото</button>
+              <button type="button" class="btn btn-default" id="btn-clear-avatar" style="border-radius:10px;display:none;">Удалить</button>
+            </div>
+          </div>
+          <div class="set-field"><label for="set-emoji">Символ аватара (если нет фото)</label><input type="text" id="set-emoji" class="set-input" placeholder="Первая буква имени по умолчанию"></div>
+          <div class="set-field" id="set-prem-em-wrap">
+            <label>Эмодзи-статус Telegram Premium (вместо звезды)</label>
+            <div class="set-prem-em-grid" id="set-prem-em-grid"></div>
+          </div>
           <div class="set-field"><label for="set-wallet">Адрес кошелька TON</label><input type="text" id="set-wallet" class="set-input"></div>
           <button type="submit" id="btn-save-settings" class="btn btn-primary set-save" disabled>Сохранить настройки</button>
           <p class="set-status" id="set-status-line" role="status"></p>
@@ -218,6 +241,73 @@
       };
       var toggles = { show_floating_gifts: 'set-float-gifts', show_premium_badge: 'set-prem-badge' };
       var selectedTheme = 'fragment';
+      var avatarImageData = '';
+      var selectedPremEmoji = '';
+      var hasPrem = false;
+      var PREM_EMOJIS = ['', '💎', '🔥', '👑', '⚡', '🖤', '🚀', '🎯', '🎁', '🛸', '💀', '🥂', '🐉', '❄️'];
+      function emCode(g) { return Array.from(g).map(function (c) { return c.codePointAt(0).toString(16); }).join('-'); }
+      function renderAvatarPreview(user) {
+        var prev = document.getElementById('set-avatar-prev');
+        var clr = document.getElementById('btn-clear-avatar');
+        if (avatarImageData) {
+          prev.innerHTML = '<img src="' + avatarImageData + '" alt="">';
+          clr.style.display = 'inline-block';
+        } else {
+          prev.textContent = (user && user.avatar_emoji) || ((user && user.name) || 'D').charAt(0).toUpperCase();
+          clr.style.display = 'none';
+        }
+      }
+      function updateBioCounter() {
+        var max = hasPrem ? 140 : 70;
+        var bioEl = document.getElementById('set-bio');
+        bioEl.maxLength = max;
+        if (bioEl.value.length > max) bioEl.value = bioEl.value.slice(0, max);
+        document.getElementById('set-bio-cnt').textContent = bioEl.value.length + ' / ' + max + (hasPrem ? ' (Premium)' : ' (70 без Premium)');
+      }
+      function renderPremEmojiGrid() {
+        var grid = document.getElementById('set-prem-em-grid');
+        if (!hasPrem) {
+          grid.innerHTML = '<span style="font-size:12px;color:var(--set-muted);">Купите <a href="/premium" style="color:var(--local-accent,#54b2ff);">Telegram Premium</a>, чтобы ставить кастомный эмодзи и описание до 140 символов.</span>';
+          return;
+        }
+        grid.innerHTML = PREM_EMOJIS.map(function (em) {
+          var label = em ? '<img src="/api/apple-emoji/' + emCode(em) + '.png" alt="' + em + '">' : '★ Звезда';
+          return '<button type="button" class="set-prem-em-btn ' + (selectedPremEmoji === em ? 'active' : '') + '" data-em="' + em + '">' + label + '</button>';
+        }).join('');
+      }
+      document.getElementById('set-prem-em-grid').addEventListener('click', function (e) {
+        var b = e.target.closest('.set-prem-em-btn');
+        if (!b || !hasPrem) return;
+        selectedPremEmoji = b.getAttribute('data-em') || '';
+        renderPremEmojiGrid();
+      });
+      document.getElementById('set-bio').addEventListener('input', updateBioCounter);
+      document.getElementById('btn-pick-avatar').addEventListener('click', function () { document.getElementById('set-avatar-file').click(); });
+      document.getElementById('btn-clear-avatar').addEventListener('click', function () {
+        avatarImageData = '';
+        renderAvatarPreview({ name: document.getElementById('set-name').value, avatar_emoji: document.getElementById('set-emoji').value });
+      });
+      document.getElementById('set-avatar-file').addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            var c = document.createElement('canvas');
+            var sz = 256;
+            c.width = sz; c.height = sz;
+            var ctx = c.getContext('2d');
+            var minSide = Math.min(img.width, img.height);
+            var sx = (img.width - minSide) / 2, sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, sz, sz);
+            avatarImageData = c.toDataURL('image/jpeg', 0.85);
+            renderAvatarPreview({});
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
       var selectedAccent = themes.fragment.accent;
 
       function renderChoices() {
@@ -335,6 +425,12 @@
         Object.entries(toggles).forEach(function ([key, id]) {
           document.getElementById(id).checked = settings[key] !== false;
         });
+        hasPrem = Number(user.premium_months || 0) > 0;
+        avatarImageData = user.avatar_image || '';
+        selectedPremEmoji = user.premium_emoji || '';
+        renderAvatarPreview(user);
+        updateBioCounter();
+        renderPremEmojiGrid();
         renderChoices();
         submit.disabled = false;
       }).catch(function () {
@@ -346,7 +442,7 @@
         if (submit.disabled) return;
         submit.disabled = true;
         status.textContent = 'Сохраняем настройки…';
-        var payload = { theme: selectedTheme, accent: selectedAccent };
+        var payload = { theme: selectedTheme, accent: selectedAccent, avatar_image: avatarImageData, premium_emoji: selectedPremEmoji };
         Object.entries(fields).forEach(function ([key, id]) {
           payload[key] = document.getElementById(id).value;
         });

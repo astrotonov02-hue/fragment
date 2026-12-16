@@ -1077,7 +1077,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
 
     def read_json_body(self):
         length = int(self.headers.get('Content-Length', '0') or 0)
-        if not 0 < length <= 64 * 1024 or self.headers.get_content_type() != 'application/json':
+        if not 0 < length <= 512 * 1024 or self.headers.get_content_type() != 'application/json':
             raise ValueError('Invalid request body')
         return json.loads(self.rfile.read(length).decode('utf-8'))
 
@@ -1613,7 +1613,24 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             for bkey in ('show_floating_gifts', 'show_premium_badge'):
                 if bkey in payload:
                     state['settings'][bkey] = bool(payload[bkey])
-            for ukey in ('name', 'wallet', 'status_text', 'avatar_emoji', 'bio', 'profile_bg'):
+            has_prem = int(state['user'].get('premium_months', 0) or 0) > 0
+            max_bio = 140 if has_prem else 70
+            if 'bio' in payload:
+                bio_val = str(payload['bio']).strip()
+                if len(bio_val) > max_bio:
+                    msg = f'Описание максимум {max_bio} символов' + ('' if has_prem else ' (с Telegram Premium — до 140)')
+                    return self.send_json(400, {'ok': False, 'error': msg})
+                state['user']['bio'] = bio_val
+            if 'avatar_image' in payload:
+                av = str(payload['avatar_image'] or '').strip()
+                if av and not re.match(r'^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$', av):
+                    return self.send_json(400, {'ok': False, 'error': 'Некорректный формат изображения аватара'})
+                if len(av) > 350000:
+                    return self.send_json(400, {'ok': False, 'error': 'Аватар слишком большой'})
+                state['user']['avatar_image'] = av
+            if 'premium_emoji' in payload:
+                state['user']['premium_emoji'] = str(payload['premium_emoji'] or '').strip()[:8] if has_prem else ''
+            for ukey in ('name', 'wallet', 'status_text', 'avatar_emoji', 'profile_bg'):
                 if ukey in payload:
                     state['user'][ukey] = str(payload[ukey]).strip()
             if 'username' in payload and str(payload['username']).strip():
@@ -1622,6 +1639,18 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json(400, {'ok': False, 'error': error})
             save_state(state)
             return self.send_json(200, {'ok': True, 'state': state_response(state, auth_user)})
+
+        if path == '/api/pin_gift':
+            idx = int(payload.get('index', -1))
+            gifts = state.get('owned_gifts', [])
+            if not 0 <= idx < len(gifts):
+                return self.send_json(404, {'ok': False, 'error': 'Подарок не найден'})
+            cur = bool(gifts[idx].get('pinned'))
+            if not cur and sum(1 for g in gifts if g.get('pinned')) >= 6:
+                return self.send_json(400, {'ok': False, 'error': 'Можно закрепить максимум 6 подарков на фоне'})
+            gifts[idx]['pinned'] = not cur
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'pinned': gifts[idx]['pinned'], 'state': state_response(state, auth_user)})
 
         if path in ('/api/farm/state', '/api/farm/tap', '/api/farm/upgrade', '/api/farm/daily'):
             import time
