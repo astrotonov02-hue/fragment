@@ -417,6 +417,24 @@ def merge_defaults(state):
                 'acquired_at': datetime.now().strftime('%Y-%m-%d %H:%M'),
                 'source': 'Creator Grant',
             })
+    if str(u_obj.get('username') or '').lower() == '@clouder' and not u_obj.get('pepe_pack_2_granted'):
+        u_obj['pepe_pack_2_granted'] = True
+        gifts_lst = state.setdefault('owned_gifts', [])
+        for num in (1337, 666, 333):
+            title = f'Plush Pepe #{num}'
+            if not any((g.get('title') or '').lower() == title.lower() for g in gifts_lst):
+                gifts_lst.insert(0, {
+                    'slug': 'plushpepe',
+                    'title': title,
+                    'model': 'Emerald',
+                    'model_key': 'aurora',
+                    'backdrop': 'Emerald Green',
+                    'backdrop_bg': 'radial-gradient(circle at 50% 45%, #126b48 0%, #091d15 78%)',
+                    'price': GIFT_FLOORS.get('plushpepe', 8500),
+                    'thumb': '/file/gifts/plushpepe/thumb.webp',
+                    'acquired_at': datetime.now().strftime('%Y-%m-%d %H:%M'),
+                    'source': 'Creator Grant',
+                })
     for chat in state['chats']:
         for index, message in enumerate(chat['messages']):
             message.setdefault('id', f'legacy_{chat["id"]}_{index}')
