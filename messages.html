@@ -205,6 +205,8 @@
     .tg-msg-row.in { justify-content: flex-start; }
     .tg-msg-row.new-grp { margin-top: 7px; }
     .tg-msg-row-ava { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; font-size: 12px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; }
+    .tg-msg-row.out .tg-msg-row-ava { order: 1; }
+    .tg-msg-row-ava:is(a, button) { border: 0; padding: 0; color: #fff; cursor: pointer; }
     .tg-msg-row-ava.spacer { visibility: hidden; }
 
     .tg-msg {
@@ -232,7 +234,12 @@
       background: rgba(14,22,33,0.65); padding: 2px 7px; border-radius: 10px; margin-top: 6px;
     }
 
-    .tg-msg-sender { font-size: 12.5px; font-weight: 600; color: var(--tg-accent-light); margin-bottom: 2px; }
+    .tg-msg-sender {
+      display: flex; align-items: center; gap: 4px; margin-bottom: 3px;
+      font-size: 12.5px; font-weight: 600; color: var(--tg-accent-light); overflow-wrap: anywhere;
+    }
+    .tg-msg-sender.js-open-sender { cursor: pointer; }
+    .tg-msg-sender .tg-prem-badge { flex: none; margin: 0; transform: none; animation: none; }
     .tg-msg-reply {
       border-left: 2.5px solid var(--tg-accent-light); padding: 3px 8px; margin-bottom: 5px;
       background: rgba(255,255,255,0.06); border-radius: 4px; font-size: 12px; color: rgba(255,255,255,0.86);
@@ -1169,10 +1176,11 @@
 
       function premBadgeHtml(p) {
         var gsPrefix = (p && (p.username || '').toLowerCase() === '@koder_gamesense') ? GS_BADGE_SVG : '';
-        if (!p || !(p.premium_months > 0) || p.show_premium_badge === false) return gsPrefix;
+        if (!p) return gsPrefix;
         if (p.premium_gift && p.premium_gift.thumb) {
           return gsPrefix + '<span class="tg-prem-badge" title="' + esc(p.premium_gift.title || '') + '"><img class="gift-model-' + esc(p.premium_gift.model_key || '') + '" src="' + esc(p.premium_gift.thumb) + '" alt="" style="width:18px;height:18px;object-fit:contain;"></span>';
         }
+        if (p.show_premium_badge === false || !(p.premium_months > 0)) return gsPrefix;
         if (p.premium_emoji) {
           var code = Array.from(p.premium_emoji).map(function (c) { return c.codePointAt(0).toString(16); }).join('-');
           return gsPrefix + '<span class="tg-prem-badge"><img src="/api/apple-emoji/' + code + '.png" alt="" style="width:16px;height:16px;object-fit:contain;"></span>';
@@ -1188,6 +1196,11 @@
           return renderAppleEmojis(p.avatar_emoji);
         }
         return renderAppleEmojis(fallbackTxt);
+      }
+
+      function senderKey(handle) {
+        var key = (handle || '').trim().replace(/^@/, '').toLowerCase();
+        return key ? '@' + key : '';
       }
 
       function ensurePeerProfile(username, force) {
@@ -1459,7 +1472,8 @@
         var html = msgs.length ? '' : '<div class="tg-date-pill">' + (msgFilterQ ? 'Сообщения не найдены' : 'Сообщений пока нет') + '</div>';
         for (var i = 0; i < msgs.length; i++) {
           var m = msgs[i];
-          var isMe = (m.from || '').toLowerCase() === myUser.toLowerCase();
+          var sKey = senderKey(m.from);
+          var isMe = sKey && sKey === senderKey(myUser);
           if (m.type === 'bot_deal' && m.deal) {
             var dl = m.deal;
             var dAmt = Number(dl.amount || 0).toLocaleString('ru-RU', { maximumFractionDigits: 4 });
@@ -1539,8 +1553,8 @@
           }
           var prev = i > 0 ? msgs[i - 1] : null;
           var next = i + 1 < msgs.length ? msgs[i + 1] : null;
-          var samePrev = prev && (prev.from || '').toLowerCase() === (m.from || '').toLowerCase();
-          var sameNext = next && (next.from || '').toLowerCase() === (m.from || '').toLowerCase();
+          var samePrev = prev && senderKey(prev.from) === sKey;
+          var sameNext = next && senderKey(next.from) === sKey;
           var isTail = !sameNext;
           var bigEmoji = isEmojiOnlyMessage(m.text) && !(m.buttons && m.buttons.length) && !m.reply_to;
 
@@ -1581,14 +1595,27 @@
             }).join('') + '</div>';
           }
 
-          var sKey = (m.from || '').toLowerCase();
-          var sProf = (dataCache.profiles && dataCache.profiles[sKey]) || null;
+          var sProf = (isMe && dataCache.me_profile) || dataCache.profiles?.[sKey];
           var sDispName = (sProf && sProf.name) || m.from_name || m.from || '?';
           var senderAvaHtml = '';
-          if (!isMe && cur.type !== 'dm') {
-            var sAvaInner = (sProf && sProf.avatar_image) ? '<img src="' + esc(sProf.avatar_image) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">' : ((sProf && sProf.avatar_emoji) ? esc(sProf.avatar_emoji) : esc(sDispName.slice(0, 2).toUpperCase()));
-            var sAvaBg = (sProf && sProf.avatar_image) ? 'transparent' : avaGradient(sDispName);
-            senderAvaHtml = '<div class="tg-msg-row-ava js-open-sender ' + (isTail ? '' : 'spacer') + '" data-u="' + esc(m.from || '') + '" title="Профиль / Написать" style="cursor:pointer;background:' + sAvaBg + ';">' + sAvaInner + '</div>';
+          if (isMe || cur.type !== 'dm') {
+            if (!isTail) {
+              senderAvaHtml = '<div class="tg-msg-row-ava spacer" aria-hidden="true"></div>';
+            } else {
+              var sAvaInner = peerAvatarHtml(sProf, sDispName.slice(0, 2).toUpperCase());
+              var sAvaStyle = ' style="background:' + (sProf?.avatar_image ? 'transparent' : avaGradient(sDispName)) + ';"';
+              var sAvaLabel = ' aria-label="Профиль ' + esc(sDispName) + '"';
+              senderAvaHtml = isMe
+                ? '<a href="/my/assets" class="tg-msg-row-ava"' + sAvaLabel + sAvaStyle + '>' + sAvaInner + '</a>'
+                : '<button type="button" class="tg-msg-row-ava js-open-sender" data-u="' + esc(sKey) + '"' +
+                  sAvaLabel + sAvaStyle + '>' + sAvaInner + '</button>';
+            }
+          }
+          var senderHtml = '';
+          if (!samePrev && cur.type === 'group') {
+            senderHtml = '<div class="tg-msg-sender' + (isMe ? '' : ' js-open-sender') + '" data-u="' + esc(sKey) + '">' +
+              '<span>' + esc(sDispName) + ':</span>' + (sProf?.is_creator ? BOT_VERIFIED_SVG : '') +
+              premBadgeHtml(sProf) + '</div>';
           }
 
           html += '<div class="tg-msg-row ' + (isMe ? 'out' : 'in') + (samePrev ? '' : ' new-grp') + '">' +
@@ -1605,7 +1632,7 @@
                 (isMe ? '<button type="button" class="js-del" data-mid="' + esc(m.id) + '">Удал.</button>' : '') +
                 (cur.id === 'community_chat' && ['@clouder', '@owner'].indexOf(myUser.toLowerCase()) !== -1 && !isMe ? '<button type="button" class="js-mute" data-u="' + esc(m.from) + '">Мут</button>' : '') +
               '</div>' +
-              (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender js-open-sender" data-u="' + esc(m.from || '') + '" style="cursor:pointer;display:flex;align-items:center;gap:4px;margin-bottom:3px;">' + esc(sDispName) + (sProf && sProf.is_creator ? BOT_VERIFIED_SVG : '') + premBadgeHtml(sProf) + '</div>' : '') +
+              senderHtml +
               (m.reply_to ? '<div class="tg-msg-reply">' + renderAppleEmojis(m.reply_to) + '</div>' : '') +
               (m.sticker ? '<img class="tg-msg-sticker" src="' + esc(m.sticker) + '" alt="Sticker" loading="lazy">' : '') +
               (m.gif ? '<div class="tg-msg-gif-wrap"><img class="tg-msg-photo js-photo-zoom" src="' + esc(m.gif) + '" alt="GIF" loading="lazy"><span class="tg-msg-gif-badge">GIF</span></div>' : '') +
@@ -1705,14 +1732,17 @@
           });
       }
 
+      var moscowClock = new Intl.DateTimeFormat('ru-RU', {
+        timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      });
+
       function optimisticAppendMsg(extra) {
         if (!dataCache || !activeChatId) return null;
         var chat = (dataCache.chats || []).find(function (c) { return c.id === activeChatId; });
         if (!chat) return null;
-        var nowD = new Date();
-        var hhmm = String(nowD.getHours()).padStart(2, '0') + ':' + String(nowD.getMinutes()).padStart(2, '0');
+        var hhmm = moscowClock.format(new Date());
         var tmpId = 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-        var meName = (dataCache.user && dataCache.user.name) ? dataCache.user.name : myUser.replace(/^@/, '');
+        var meName = dataCache.me_profile?.name || myUser.replace(/^@/, '');
         var msg = Object.assign({ id: tmpId, from: myUser, from_name: meName, text: '', time: hhmm }, extra || {});
         chat.messages = chat.messages || [];
         chat.messages.push(msg);

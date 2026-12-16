@@ -1727,9 +1727,9 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             seen_u = {me.lower()}
             for c_item in visible_chats:
                 for m_item in (c_item.get('messages') or []):
-                    fu = str(m_item.get('from') or '').strip().lower()
-                    if fu.startswith('@') and fu not in seen_u:
-                        seen_u.add(fu)
+                    sender = str(m_item.get('from') or '').strip().lstrip('@').lower()
+                    if sender:
+                        seen_u.add('@' + sender)
                 for mb in (c_item.get('members') or []):
                     mu = str(mb or '').strip().lower()
                     if mu.startswith('@') and mu not in seen_u:
