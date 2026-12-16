@@ -152,17 +152,21 @@
 
       document.getElementById('btn-unlock').addEventListener('click', function () {
         var code = document.getElementById('adm-code').value;
+        var errEl = document.getElementById('gate-err');
+        errEl.textContent = '';
         fetch('/api/admin/auth', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code: code })
         }).then(function (r) { return r.json(); }).then(function (res) {
           if (!res || !res.ok) {
-            document.getElementById('gate-err').textContent = (res && res.error) || 'Доступ запрещён';
+            errEl.textContent = (res && res.error) || 'Доступ запрещён';
             return;
           }
           admToken = res.token;
           sessionStorage.setItem('frag_owner_adm_token', admToken);
           loadOverview();
+        }).catch(function () {
+          errEl.textContent = 'Ошибка соединения с сервером';
         });
       });
 

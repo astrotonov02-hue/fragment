@@ -1215,7 +1215,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 'ok': True,
                 'users': users_out,
                 'listings_count': len(shared_listings()),
-                'chats_count': len(db.list_shared_chats()),
+                'chats_count': len(db.shared_chats_for(auth_user['id'])),
             })
 
         if path == '/api/profile':
