@@ -97,7 +97,9 @@ import urllib.parse
 import urllib.request
 import uuid
 import db
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+MSK_TZ = timezone(timedelta(hours=3))
+def msk_now(): return datetime.now(MSK_TZ)
 from decimal import Decimal, ROUND_DOWN
 from functools import lru_cache
 
@@ -416,7 +418,7 @@ def merge_defaults(state):
                 'backdrop_bg': 'radial-gradient(circle at 50% 45%, #126b48 0%, #091d15 78%)',
                 'price': GIFT_FLOORS.get('plushpepe', 8500),
                 'thumb': '/file/gifts/plushpepe/thumb.webp',
-                'acquired_at': datetime.now().strftime('%Y-%m-%d %H:%M'),
+                'acquired_at': msk_now().strftime('%Y-%m-%d %H:%M'),
                 'source': 'Creator Grant',
             })
     if str(u_obj.get('username') or '').lower() == '@clouder' and not u_obj.get('pepe_pack_2_granted'):
@@ -434,7 +436,7 @@ def merge_defaults(state):
                     'backdrop_bg': 'radial-gradient(circle at 50% 45%, #126b48 0%, #091d15 78%)',
                     'price': GIFT_FLOORS.get('plushpepe', 8500),
                     'thumb': '/file/gifts/plushpepe/thumb.webp',
-                    'acquired_at': datetime.now().strftime('%Y-%m-%d %H:%M'),
+                    'acquired_at': msk_now().strftime('%Y-%m-%d %H:%M'),
                     'source': 'Creator Grant',
                 })
     for chat in state['chats']:
@@ -1888,7 +1890,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 init_st['user']['ton_balance'] = 1.0
                 init_st['user']['wallet'] = full_wallet_addr(uname or phone or uuid.uuid4().hex)
                 init_st['accounts'] = [{'username': uname, 'name': name, 'avatar': name[:2].upper(), 'status': 'online'}]
-                init_st['history'] = [{'time': datetime.now().strftime('%Y-%m-%d %H:%M'), 'action': 'Welcome Bonus', 'amount': '+1 TON'}]
+                init_st['history'] = [{'time': msk_now().strftime('%Y-%m-%d %H:%M'), 'action': 'Welcome Bonus', 'amount': '+1 TON'}]
                 init_st = merge_defaults(init_st)
                 account = db.create_user(uname, name, pw, init_st, phone)
                 if not account:
@@ -1950,7 +1952,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
     def apply_post(self, path, payload, state):
         uid = REQUEST_CTX.user_id
         auth_user = {"id": uid, "username": state["user"]["username"], "name": state["user"]["name"]}
-        timestamp = datetime.now()
+        timestamp = msk_now()
         now = timestamp.strftime('%Y-%m-%d %H:%M')
         hhmm = timestamp.strftime('%H:%M')
 
