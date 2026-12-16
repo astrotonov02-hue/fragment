@@ -452,6 +452,37 @@ def chat_view(chat, uid, users):
                 'avatar_image': peer_u.get('avatar_image', ''),
                 'avatar_emoji': peer_u.get('avatar_emoji', ''),
                 'status': 'Личный чат'}
+    if chat.get('type') == 'group':
+        muted_set = {m.lower() for m in chat.get('muted', [])}
+        member_profiles = []
+        for mid in chat.get('member_ids', []):
+            u_rec = users.get(mid)
+            if not u_rec:
+                continue
+            try:
+                pu = db.load_user_state(mid, merge_defaults, DEFAULT_STATE).get('user', {})
+            except Exception:
+                pu = {}
+            uname = u_rec['username']
+            member_profiles.append({
+                'username': uname,
+                'name': pu.get('name') or u_rec.get('name') or uname.lstrip('@'),
+                'avatar_image': pu.get('avatar_image', ''),
+                'avatar_emoji': pu.get('avatar_emoji', ''),
+                'status_text': pu.get('status_text', 'online'),
+                'is_admin': uname.lower() in CREATOR_USERNAMES,
+                'is_muted': uname.lower() in muted_set,
+            })
+        gid_num = -1002245194617 if chat.get('id') == COMMUNITY_CHAT_ID else -1001000000000 - (abs(hash(chat.get('id', ''))) % 900000000)
+        g_link = 't.me/fragment_community' if chat.get('id') == COMMUNITY_CHAT_ID else f't.me/{chat.get("id", "group")}'
+        return {
+            **chat,
+            'members': peers,
+            'messages': messages,
+            'member_profiles': member_profiles,
+            'group_id': gid_num,
+            'group_link': g_link,
+        }
     return {**chat, 'members': peers, 'messages': messages}
 
 
@@ -3365,8 +3396,9 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             if t_uid not in db.registered_users():
                 return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
             tst = db.load_user_state(t_uid, merge_defaults, DEFAULT_STATE)
+            for key, _, _, _ in BASE_CRYPTO_COINS.values():
+                tst['user'][key] = 0
             tst['user']['ton_balance'] = 1.0
-            tst['user']['usdt_balance'] = 0.0
             tst['user']['stars_balance'] = 0
             tst['crypto_balances'] = {}
             tst['owned_gifts'] = []

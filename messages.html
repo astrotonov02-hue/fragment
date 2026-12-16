@@ -565,6 +565,28 @@
       color: #ffaeb5; font-size: 12px; text-align: left;
     }
     .tg-drawer-clear:hover { background: #ec84941e; }
+    .tg-grp-hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 10px 6px 14px; }
+    .tg-grp-hero .tg-ava { width: 74px; height: 74px; font-size: 26px; margin-bottom: 10px; box-shadow: 0 8px 22px rgba(0,0,0,0.35); }
+    .tg-grp-acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+    .tg-grp-act {
+      background: rgba(166,206,222,0.09); border: 1px solid rgba(166,206,222,0.14); border-radius: 10px;
+      padding: 8px 2px; color: #dbe8f5; font-size: 11px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+    }
+    .tg-grp-act:hover { background: rgba(84,178,255,0.2); color: #fff; }
+    .tg-grp-info-item { padding: 8px 4px; cursor: pointer; }
+    .tg-grp-info-val { font-size: 13.5px; color: #54b2ff; font-weight: 500; word-break: break-all; }
+    .tg-grp-info-lbl { font-size: 11.5px; color: var(--tg-muted); margin-top: 1px; }
+    .tg-grp-media-row { display: flex; align-items: center; gap: 12px; padding: 7px 4px; font-size: 13px; color: #dbe8f5; }
+    .tg-grp-media-ico { width: 20px; text-align: center; opacity: 0.85; font-size: 14px; }
+    .tg-grp-members { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .tg-grp-member {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 4px; border-radius: 9px; text-decoration: none; color: inherit;
+    }
+    .tg-grp-member:hover { background: rgba(255,255,255,0.06); text-decoration: none; }
+    .tg-adm-tag { font-size: 11px; font-weight: 700; color: #4ce59b; background: rgba(52,211,134,0.14); padding: 2px 7px; border-radius: 6px; }
+    .tg-mute-tag { font-size: 11px; font-weight: 700; color: #ff8a8a; background: rgba(235,87,87,0.16); padding: 2px 7px; border-radius: 6px; }
     @media (max-width: 1000px) {
       .tg-drawer, .tg-drawer.open {
         position: absolute; inset: 11px 11px 11px auto; z-index: 40; width: min(318px, calc(100% - 22px));
@@ -1072,6 +1094,69 @@
         var displayName = (p && p.name) ? p.name : title;
         var handle = p?.username || cur.username || (cur.type === 'dm' ? title : '');
         var sub = cur.type === 'bot' ? 'Бот' : (cur.type === 'group' ? ((cur.members || []).length + ' участников') : ((p && p.status_text && p.status_text !== 'online') ? p.status_text : 'в сети'));
+        if (cur.type === 'group') {
+          var photosCnt = msgs.filter(function (m) { return !!m.image; }).length;
+          var giftsCnt = msgs.filter(function (m) { return m.type === 'gift_card' || m.type === 'asset_card'; }).length;
+          var tonCnt = msgs.filter(function (m) { return m.type === 'ton_transfer'; }).length;
+          var linksCnt = msgs.filter(function (m) { return /https?:\/\/|t\.me\//i.test(m.text || ''); }).length;
+          var memList = cur.member_profiles || [];
+          var gLink = cur.group_link || ('t.me/' + cur.id);
+          var gId = cur.group_id || '-1002245194617';
+          body.innerHTML =
+            '<div class="tg-grp-hero">' +
+              '<div class="tg-ava" style="background:' + avaGradient(title) + ';">' + (cur.id === 'community_chat' ? '<img src="/img/fragment_icon.svg" alt="" style="width:44px;height:44px;object-fit:contain;">' : renderAppleEmojis(avaTxt)) + '</div>' +
+              '<div style="font-size:17px;font-weight:700;color:#fff;display:inline-flex;align-items:center;gap:4px;">' + esc(title) + (cur.verified ? BOT_VERIFIED_SVG : '') + '</div>' +
+              '<div style="font-size:12.5px;color:var(--tg-muted);margin-top:2px;">' + ((memList.length || (cur.members || []).length) + ' участников') + '</div>' +
+            '</div>' +
+            '<div class="tg-grp-acts">' +
+              '<button type="button" class="tg-grp-act" id="dr-grp-mute"><span>🔕</span><span>Звук</span></button>' +
+              '<button type="button" class="tg-grp-act" id="dr-share-asset"><span>↪</span><span>Актив</span></button>' +
+              '<button type="button" class="tg-grp-act" id="dr-grp-copy"><span>🔗</span><span>Ссылка</span></button>' +
+              '<button type="button" class="tg-grp-act" id="dr-clear-chat" style="color:#ff9a9a;"><span>🗑</span><span>Очистить</span></button>' +
+            '</div>' +
+            '<div class="tg-drawer-section">' +
+              '<div class="tg-grp-info-item" id="dr-copy-link">' +
+                '<div class="tg-grp-info-val">' + esc(gLink) + '</div>' +
+                '<div class="tg-grp-info-lbl">Ссылка для приглашения</div>' +
+              '</div>' +
+              '<div class="tg-grp-info-item">' +
+                '<div class="tg-grp-info-val" style="color:#d5e2ee;font-family:Consolas,monospace;">' + esc(gId) + '</div>' +
+                '<div class="tg-grp-info-lbl">DC2, Fragment Cloud</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="tg-drawer-section">' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">🖼</span><span>' + photosCnt + ' фото</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">🎁</span><span>' + giftsCnt + ' подарков и активов</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">💎</span><span>' + tonCnt + ' переводов TON</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">🔗</span><span>' + linksCnt + ' ссылок</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">💬</span><span>' + msgs.length + ' сообщений</span></div>' +
+            '</div>' +
+            '<div class="tg-drawer-section">' +
+              '<div style="font-size:12px;font-weight:700;color:var(--tg-muted);letter-spacing:0.04em;">' + memList.length + ' УЧАСТНИКОВ</div>' +
+              '<div class="tg-grp-members">' + memList.map(function (mp) {
+                var avHtml = mp.avatar_image
+                  ? '<img src="' + esc(mp.avatar_image) + '" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">'
+                  : (mp.avatar_emoji ? '<span style="font-size:18px;">' + renderAppleEmojis(mp.avatar_emoji) + '</span>' : esc(mp.name.slice(0, 2).toUpperCase()));
+                var stTxt = !mp.status_text || mp.status_text === 'online' ? 'в сети' : mp.status_text;
+                return '<a href="/u/' + encodeURIComponent(mp.username.replace(/^@/, '')) + '" class="tg-grp-member">' +
+                  '<span style="display:flex;align-items:center;gap:9px;min-width:0;">' +
+                    '<span class="tg-ava" style="width:36px;height:36px;font-size:13px;background:' + avaGradient(mp.name) + ';flex-shrink:0;">' + avHtml + '</span>' +
+                    '<span style="min-width:0;"><div style="font-size:13.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(mp.name) + '</div>' +
+                    '<div style="font-size:11.5px;color:#54b2ff;">' + esc(stTxt) + '</div></span>' +
+                  '</span>' +
+                  (mp.is_muted ? '<span class="tg-mute-tag">Muted</span>' : (mp.is_admin ? '<span class="tg-adm-tag">Admin</span>' : '')) +
+                '</a>';
+              }).join('') + '</div>' +
+            '</div>';
+          document.getElementById('dr-share-asset').onclick = function () { document.getElementById('btn-share-asset').click(); };
+          document.getElementById('dr-clear-chat').onclick = openClearChatModal;
+          var cpFn = function () { navigator.clipboard?.writeText('https://' + gLink); notify('Ссылка скопирована: ' + gLink); };
+          document.getElementById('dr-grp-copy').onclick = cpFn;
+          document.getElementById('dr-copy-link').onclick = cpFn;
+          document.getElementById('dr-grp-mute').onclick = function () { notify('Уведомления чата переключены'); };
+          return;
+        }
+
         var likesCnt = p ? (p.likes_count || 0) : 0;
         var liked = p ? !!p.liked_by_me : false;
 
@@ -1565,10 +1650,15 @@
       document.getElementById('top-peer-trigger').addEventListener('click', toggleDrawer);
       document.getElementById('drawer-close').addEventListener('click', toggleDrawer);
 
-      document.getElementById('tg-feed').addEventListener('click', function (e) {
+      document.getElementById('tg-feed').addEventListener('click', async function (e) {
         var botBtn = e.target.closest('.js-bot-btn');
         if (botBtn) {
           var act = botBtn.getAttribute('data-act');
+          if (act === 'buyer_sell_all' && !(await window.LocalFragmentConfirm({
+            title: 'Продать все оценённые активы?',
+            subtitle: botBtn.textContent.trim(),
+            okText: 'Продать всё'
+          }))) return;
           var isBuyer = act.indexOf('buyer_') === 0;
           fetch(isBuyer ? '/api/buyer_bot' : '/api/bot/action', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
