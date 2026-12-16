@@ -8,8 +8,15 @@ import pathlib
 import random
 import re
 import tempfile
+import base64
+import hashlib
 import threading
 import time
+
+def full_wallet_addr(seed):
+    digest = hashlib.sha256(str(seed).encode('utf-8')).digest()
+    body = base64.urlsafe_b64encode(digest + digest[:4]).decode('ascii').rstrip('=')[:46]
+    return 'UQ' + body
 TYPING_STATUS = {}
 import urllib.parse
 import urllib.request
@@ -93,7 +100,7 @@ DEFAULT_STATE = {
     'user': {
         'name': 'dj',
         'username': '@dj',
-        'wallet': 'UQBx9k4m...7f9A',
+        'wallet': full_wallet_addr('dj_default'),
         'ton_balance': 1.0,
         'usdt_balance': 0.0,
         'not_balance': 0,
@@ -267,6 +274,10 @@ def merge_defaults(state):
             for sk, sv in v.items():
                 if sk not in state[k]:
                     state[k][sk] = copy.deepcopy(sv)
+    u_obj = state.get('user', {})
+    w_val = str(u_obj.get('wallet') or '')
+    if not w_val or '...' in w_val or len(w_val) < 32:
+        u_obj['wallet'] = full_wallet_addr(u_obj.get('username') or u_obj.get('name') or 'fragment')
     for chat in state['chats']:
         for index, message in enumerate(chat['messages']):
             message.setdefault('id', f'legacy_{chat["id"]}_{index}')
@@ -1345,7 +1356,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 init_st['user']['username'] = uname
                 init_st['user']['name'] = name
                 init_st['user']['ton_balance'] = 1.0
-                init_st['user']['wallet'] = 'UQ' + uuid.uuid4().hex[:6] + '...' + uuid.uuid4().hex[:4].upper()
+                init_st['user']['wallet'] = full_wallet_addr(uname or phone or uuid.uuid4().hex)
                 init_st['accounts'] = [{'username': uname, 'name': name, 'avatar': name[:2].upper(), 'status': 'online'}]
                 init_st['history'] = [{'time': datetime.now().strftime('%Y-%m-%d %H:%M'), 'action': 'Welcome Bonus', 'amount': '+1 TON'}]
                 init_st = merge_defaults(init_st)
@@ -1791,6 +1802,77 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 save_accounts({auth_user['id']: state, rec_id: rec_state}, chat=shared)
                 return self.send_json(200, {'ok': True, 'message': msg, 'owned_gifts': state.get('owned_gifts', [])})
 
+            if action == 'send_asset':
+                chat_id = payload.get('chat_id')
+                kind = payload.get('kind')
+                try:
+                    a_idx = int(payload.get('idx'))
+                except (TypeError, ValueError):
+                    return self.send_json(400, {'ok': False, 'error': 'Некорректный актив'})
+                asset_obj = None
+                if kind == 'gift':
+                    lst = state.get('owned_gifts', [])
+                    if 0 <= a_idx < len(lst):
+                        g = lst[a_idx]
+                        asset_obj = {
+                            'kind': 'gift',
+                            'title': g.get('title', 'NFT Gift'),
+                            'subtitle': ' · '.join([x for x in (g.get('model'), g.get('backdrop')) if x]) or 'NFT Gift',
+                            'thumb': g.get('thumb', '/img/fragment_icon.svg'),
+                            'backdrop_bg': g.get('backdrop_bg', 'radial-gradient(circle,#26364a,#101722)'),
+                            'price': g.get('collection_floor'),
+                            'owner': state['user']['username'],
+                        }
+                elif kind == 'number':
+                    lst = state.get('owned_numbers', [])
+                    if 0 <= a_idx < len(lst):
+                        n = lst[a_idx]
+                        asset_obj = {
+                            'kind': 'number',
+                            'title': n.get('number', '+888'),
+                            'subtitle': f"Анонимный номер · {n.get('source', 'Fragment')}",
+                            'thumb': '',
+                            'backdrop_bg': 'linear-gradient(135deg,#183654,#0d1b2a)',
+                            'price': n.get('price'),
+                            'owner': state['user']['username'],
+                        }
+                elif kind == 'username':
+                    lst = state.get('owned_usernames', [])
+                    if 0 <= a_idx < len(lst):
+                        u_item = lst[a_idx]
+                        asset_obj = {
+                            'kind': 'username',
+                            'title': u_item.get('name', '@username'),
+                            'subtitle': u_item.get('address') or 'Коллекционный юзернейм',
+                            'thumb': '',
+                            'backdrop_bg': 'linear-gradient(135deg,#1b3556,#121d2e)',
+                            'price': u_item.get('price'),
+                            'owner': state['user']['username'],
+                        }
+                if not asset_obj:
+                    return self.send_json(404, {'ok': False, 'error': 'Актив не найден'})
+                msg = {
+                    'id': 'm_' + uuid.uuid4().hex,
+                    'from_user_id': auth_user['id'],
+                    'from': state['user']['username'],
+                    'from_name': state['user']['name'],
+                    'type': 'asset_card',
+                    'text': f"💎 Актив: {asset_obj['title']}",
+                    'asset': asset_obj,
+                    'time': hhmm,
+                }
+                shared = db.get_shared_chat(chat_id)
+                if shared and auth_user['id'] in shared.get('member_ids', []):
+                    shared.setdefault('messages', []).append(msg)
+                    db.save_shared_chat(shared)
+                    return self.send_json(200, {'ok': True, 'message': msg})
+                for c in state['chats']:
+                    if c['id'] == chat_id:
+                        c['messages'].append(msg)
+                        save_state(state)
+                        return self.send_json(200, {'ok': True, 'message': msg})
+                return self.send_json(404, {'ok': False, 'error': 'Chat not found'})
+
             if action == 'clear_chat':
                 chat_id = payload.get('chat_id')
                 shared = db.get_shared_chat(chat_id)
@@ -1856,7 +1938,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 if action == 'delete_msg':
                     chat['messages'].remove(message)
                 else:
-                    if message.get('type') in ('ton_transfer', 'gift_card'):
+                    if message.get('type') in ('ton_transfer', 'gift_card', 'asset_card'):
                         return self.send_json(403, {'ok': False, 'error': 'Системные переводы и подарки нельзя редактировать'})
                     text = (payload.get('text') or '').strip()
                     if not text:
@@ -2169,11 +2251,17 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 receipt_chat_id = chat['id']
                 if transfer_request:
                     debit['receipt_chat_id'] = receipt_chat_id
+                from_w = state['user'].get('wallet') or full_wallet_addr(sender)
+                to_w = recipient_state['user'].get('wallet') or full_wallet_addr(destination)
+                tx_id = uuid.uuid4().hex[:12].upper()
                 chat['messages'].append({
                     'id': 'm_' + uuid.uuid4().hex,
                     'from_user_id': uid, 'from': sender, 'from_name': state['user']['name'],
                     'type': 'ton_transfer',
-                    'transfer': {'amount': amount, 'to': destination, 'from': sender, 'fee': 0.005},
+                    'transfer': {
+                        'amount': amount, 'to': destination, 'from': sender,
+                        'from_wallet': from_w, 'to_wallet': to_w, 'fee': 0.005, 'tx_id': tx_id,
+                    },
                     'text': f'💎 Перевод: {amount:g} TON для {destination}', 'time': hhmm,
                 })
                 save_accounts({uid: state, recipient['id']: recipient_state}, chat=chat)

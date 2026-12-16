@@ -624,6 +624,22 @@
     }
     .tg-ton-card-amt { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
     .tg-ton-card-sub { font-size: 12px; color: #a7bfd6; margin-top: 3px; }
+    .tg-ton-wallet {
+      margin-top: 6px; padding: 5px 8px; border-radius: 8px; background: rgba(255,255,255,0.06);
+      font: 10.5px/1.35 Consolas, monospace; color: #8fb6d8; word-break: break-all;
+    }
+    .tg-asset-card {
+      width: min(280px, 86%); border-radius: 18px; padding: 12px 14px;
+      background: linear-gradient(150deg, rgba(35,54,80,0.72), rgba(18,28,44,0.9));
+      border: 1px solid rgba(130,190,255,0.28); box-shadow: 0 10px 24px rgba(6,12,24,0.42);
+      display: flex; align-items: center; gap: 12px; text-align: left;
+    }
+    .tg-asset-card-ico {
+      width: 54px; height: 54px; border-radius: 14px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 24px;
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    .tg-asset-card-ico img { width: 42px; height: 42px; object-fit: contain; }
     .tg-msg-photo {
       display: block; max-width: min(270px, 68vw); max-height: 300px;
       border-radius: 12px; object-fit: cover; margin-bottom: 4px; cursor: pointer;
@@ -771,7 +787,7 @@
         </div>
 
         <div class="tg-compose"><div class="tg-compose-inner">
-          <input type="file" id="msg-photo-input" accept="image/*" hidden>
+          <input type="file" id="msg-photo-input" accept="image/*" style="display:none !important;">
           <button type="button" id="btn-share-asset" class="tg-icon-btn" title="Прикрепить фото или актив" aria-label="Прикрепить фото или актив">
             <svg viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg>
           </button>
@@ -1178,12 +1194,38 @@
             var tf = m.transfer;
             var tAmt = Number(tf.amount || 0).toLocaleString('ru-RU', { maximumFractionDigits: 4 });
             var tHead = isMe ? ('Вы перевели ' + esc(tf.to || '')) : (esc(m.from_name || m.from) + ' перевёл(а) вам');
+            var wHtml = (tf.from_wallet || tf.to_wallet)
+              ? ('<div class="tg-ton-wallet">' +
+                  (tf.from_wallet ? '<div>От: ' + esc(tf.from_wallet) + '</div>' : '') +
+                  (tf.to_wallet ? '<div>Кому: ' + esc(tf.to_wallet) + '</div>' : '') +
+                '</div>')
+              : '';
             html += '<div class="tg-ton-center-wrap">' +
               '<div class="tg-ton-card">' +
-                '<div class="tg-ton-card-badge">💎 Подтверждённый перевод ✓</div>' +
+                '<div class="tg-ton-card-badge">💎 Подтверждённый перевод ✓' + (tf.tx_id ? ' · #' + esc(tf.tx_id) : '') + '</div>' +
                 '<div class="tg-ton-card-amt">' + (isMe ? '−' : '+') + tAmt + ' TON</div>' +
                 '<div class="tg-ton-card-sub">' + tHead + '</div>' +
+                wHtml +
                 '<div style="font-size:10.5px;color:rgba(255,255,255,0.45);margin-top:6px;">' + esc(m.time || '') + '</div>' +
+              '</div>' +
+            '</div>';
+            continue;
+          }
+          if (m.type === 'asset_card' && m.asset) {
+            var ac = m.asset;
+            var aIco = ac.thumb
+              ? '<img src="' + esc(ac.thumb) + '" alt="">'
+              : (ac.kind === 'number' ? '📱' : '💎');
+            var aOwner = (ac.owner || '').replace(/^@/, '');
+            html += '<div class="tg-ton-center-wrap">' +
+              '<div class="tg-asset-card">' +
+                '<div class="tg-asset-card-ico" style="background:' + esc(ac.backdrop_bg || 'rgba(255,255,255,0.08)') + ';">' + aIco + '</div>' +
+                '<div style="min-width:0;flex:1;">' +
+                  '<div style="font-size:11px;color:#7ac7ff;font-weight:600;">Коллекционный актив · ' + esc(ac.owner || '') + '</div>' +
+                  '<div style="font-size:14px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(ac.title) + '</div>' +
+                  '<div style="font-size:11.5px;color:#a7bfd6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(ac.subtitle || '') + '</div>' +
+                  (aOwner ? '<a href="/u/' + esc(aOwner) + '" style="font-size:11.5px;color:#54b2ff;text-decoration:none;display:inline-block;margin-top:3px;">Открыть профиль →</a>' : '') +
+                '</div>' +
               '</div>' +
             '</div>';
             continue;
@@ -1268,7 +1310,7 @@
                 '<button type="button" class="js-react" data-mid="' + esc(m.id) + '" data-em="👍">' + appleImgHtml('👍', 'ios-em') + '</button>' +
                 '<button type="button" class="js-react" data-mid="' + esc(m.id) + '" data-em="😂">' + appleImgHtml('😂', 'ios-em') + '</button>' +
                 '<button type="button" class="js-reply" data-txt="' + esc((m.from_name || m.from) + ': ' + m.text) + '">Ответить</button>' +
-                (isMe && m.type !== 'ton_transfer' && m.type !== 'gift_card' && !m.image ? '<button type="button" class="js-edit" data-mid="' + esc(m.id) + '" data-txt="' + esc(m.text) + '">Изм.</button>' : '') +
+                (isMe && m.type !== 'ton_transfer' && m.type !== 'gift_card' && m.type !== 'asset_card' && !m.image ? '<button type="button" class="js-edit" data-mid="' + esc(m.id) + '" data-txt="' + esc(m.text) + '">Изм.</button>' : '') +
                 (isMe ? '<button type="button" class="js-del" data-mid="' + esc(m.id) + '">Удал.</button>' : '') +
               '</div>' +
               (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender">' + esc(m.from_name || m.from) + '</div>' : '') +
@@ -1672,22 +1714,44 @@
                   return byte.toString(16).padStart(2, '0');
                 }).join('');
               }
-              sendButton.disabled = true;
-              fetch('/api/wallet/send', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ chat_id: sourceChatId, amount: amount, request_id: requestId })
-              }).then(function (r) { return r.json(); }).then(function (res) {
-                if (!res.ok) { notify(res.error || 'Ошибка перевода'); return; }
-                window.LocalFragmentRefreshHeader?.(res.state);
-                if (activeChatId === sourceChatId && res.chat_id) activeChatId = res.chat_id;
-                poll();
-                close();
-                notify('Переведено ' + amount + ' TON');
-              }).catch(function () {
-                notify('Связь прервалась. Проверьте историю или повторите операцию с той же суммой.');
-              }).finally(function () {
-                sendButton.disabled = false;
-              });
+              var peerTitle = chatDisplayTitle(chat);
+              var peerProf = profileCache[peerTitle.replace(/^@/, '').toLowerCase()];
+              var peerWallet = (peerProf && peerProf.wallet) ? peerProf.wallet : 'Определится сервером';
+              var totalAmt = Math.round((amount + 0.005) * 10000) / 10000;
+              showModal(
+                '<div class="tg-modal-title">Подтверждение перевода</div>' +
+                '<div style="font-size:13px;color:#d5e2ee;line-height:1.5;background:rgba(255,255,255,0.05);padding:10px 12px;border-radius:12px;margin:8px 0;">' +
+                  '<div>Получатель: <b>' + esc(peerTitle) + '</b></div>' +
+                  '<div style="font:11px/1.35 Consolas,monospace;color:#7ac7ff;word-break:break-all;margin:4px 0;">Кошелёк: ' + esc(peerWallet) + '</div>' +
+                  '<div>Сумма: <b>' + amount + ' TON</b> · Комиссия: 0.005 TON</div>' +
+                  '<div>Итого спишется: <b>' + totalAmt + ' TON</b></div>' +
+                '</div>' +
+                '<div class="tg-modal-btns">' +
+                  '<button type="button" class="tg-m-btn sec" id="m-back">Отмена</button>' +
+                  '<button type="button" class="tg-m-btn pri" id="m-confirm-ton">Подтвердить перевод</button>' +
+                '</div>',
+                function (cBox, cClose) {
+                  cBox.querySelector('#m-back').onclick = cClose;
+                  var cBtn = cBox.querySelector('#m-confirm-ton');
+                  cBtn.onclick = function () {
+                    cBtn.disabled = true;
+                    fetch('/api/wallet/send', {
+                      method: 'POST', headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ chat_id: sourceChatId, amount: amount, request_id: requestId })
+                    }).then(function (r) { return r.json(); }).then(function (res) {
+                      if (!res.ok) { notify(res.error || 'Ошибка перевода'); cBtn.disabled = false; return; }
+                      window.LocalFragmentRefreshHeader?.(res.state);
+                      if (activeChatId === sourceChatId && res.chat_id) activeChatId = res.chat_id;
+                      poll();
+                      cClose();
+                      notify('Переведено ' + amount + ' TON');
+                    }).catch(function () {
+                      cBtn.disabled = false;
+                      notify('Связь прервалась. Проверьте историю или повторите операцию с той же суммой.');
+                    });
+                  };
+                }
+              );
             };
           }
         );
@@ -1847,22 +1911,33 @@
               close();
               fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
                 var items = []
-                  .concat((s.owned_gifts || []).map(function (g) { return '🎁 ' + g.title; }))
-                  .concat((s.owned_numbers || []).map(function (n) { return '📱 ' + n.number; }))
-                  .concat((s.owned_usernames || []).map(function (u) { return '💎 ' + u.name; }));
+                  .concat((s.owned_gifts || []).map(function (g, idx) { return { kind: 'gift', idx: idx, label: '🎁 ' + g.title }; }))
+                  .concat((s.owned_numbers || []).map(function (n, idx) { return { kind: 'number', idx: idx, label: '📱 ' + n.number }; }))
+                  .concat((s.owned_usernames || []).map(function (u, idx) { return { kind: 'username', idx: idx, label: '💎 ' + u.name }; }));
                 if (!items.length) { notify('В инвентаре пока нет активов'); return; }
                 showModal(
                   '<div class="tg-modal-title">Отправить актив в чат</div>' +
                   '<div class="tg-asset-pick-list">' +
                     items.map(function (it) {
-                      return '<button type="button" class="tg-asset-pick-item" data-val="' + esc(it) + '">' + renderAppleEmojis(it) + '</button>';
+                      return '<button type="button" class="tg-asset-pick-item" data-kind="' + esc(it.kind) + '" data-idx="' + it.idx + '">' + renderAppleEmojis(it.label) + '</button>';
                     }).join('') +
                   '</div>' +
                   '<div class="tg-modal-btns"><button type="button" class="tg-m-btn sec" id="m-cancel">Закрыть</button></div>',
                   function (b2, c2) {
                     b2.querySelector('#m-cancel').onclick = c2;
                     b2.querySelectorAll('.tg-asset-pick-item').forEach(function (btn) {
-                      btn.onclick = function () { sendText(btn.getAttribute('data-val')); c2(); };
+                      btn.onclick = function () {
+                        fetch('/api/messenger', {
+                          method: 'POST', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'send_asset', me: myUser, chat_id: activeChatId,
+                            kind: btn.getAttribute('data-kind'), idx: parseInt(btn.getAttribute('data-idx'), 10)
+                          })
+                        }).then(function (r) { return r.json(); }).then(function (res) {
+                          if (!res || !res.ok) notify((res && res.error) || 'Ошибка отправки актива');
+                          else { c2(); poll(); setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80); }
+                        });
+                      };
                     });
                   }
                 );

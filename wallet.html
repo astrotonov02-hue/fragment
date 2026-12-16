@@ -426,8 +426,19 @@
             '<button type="button" id="tk-swap-go" class="tk-btn">Swap Instant</button>'
           ].join('');
           document.getElementById('tk-send-go').addEventListener('click', function () {
-            fetch('/api/wallet/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: document.getElementById('tk-send-to').value, amount: document.getElementById('tk-send-amt').value }) })
-              .then(function (r) { return r.json(); }).then(function (res) { if (res.ok) { state = res.state; render(); if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state); window.LocalFragmentToast && window.LocalFragmentToast('Отправлено!'); } else window.LocalFragmentToast && window.LocalFragmentToast(res.error || 'Ошибка'); });
+            var toVal = (document.getElementById('tk-send-to').value || '').trim();
+            var amtVal = parseFloat(document.getElementById('tk-send-amt').value || '0');
+            if (!toVal || !(amtVal > 0)) { window.LocalFragmentToast && window.LocalFragmentToast('Укажите получателя и сумму > 0'); return; }
+            var doSend = function () {
+              fetch('/api/wallet/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: toVal, amount: amtVal }) })
+                .then(function (r) { return r.json(); }).then(function (res) { if (res.ok) { state = res.state; render(); if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state); window.LocalFragmentToast && window.LocalFragmentToast('Отправлено!'); } else window.LocalFragmentToast && window.LocalFragmentToast(res.error || 'Ошибка'); });
+            };
+            if (window.LocalFragmentConfirm) {
+              window.LocalFragmentConfirm({ title: 'Подтверждение перевода', subtitle: 'Получатель: ' + toVal + '\nСумма: ' + amtVal + ' TON (+0.005 TON комиссия)', okText: 'Подтвердить' })
+                .then(function (ok) { if (ok) doSend(); });
+            } else if (confirm('Перевести ' + amtVal + ' TON на ' + toVal + ' (+0.005 TON комиссия)?')) {
+              doSend();
+            }
           });
           document.getElementById('tk-swap-go').addEventListener('click', function () {
             fetch('/api/wallet/swap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: document.getElementById('tk-swap-from').value, to: document.getElementById('tk-swap-to').value, amount: document.getElementById('tk-swap-amt').value }) })
