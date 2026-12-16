@@ -811,6 +811,7 @@
             '<div class="tg-drawer-row"><span>Ваш аккаунт</span><span>' + esc(myUser) + '</span></div>' +
           '</div>' +
           '<div class="tg-drawer-section">' +
+            (cur.type === 'dm' ? '<a href="/u/' + esc(title.replace(/^@/, '')) + '" class="tg-pill-btn" style="justify-content:center;text-decoration:none;">Открыть профиль</a>' : '') +
             (cur.type === 'dm' ? '<button type="button" class="tg-pill-btn" style="justify-content:center;" id="dr-send-ton">Перевести TON</button>' : '') +
             '<button type="button" class="tg-pill-btn" style="justify-content:center;" id="dr-share-asset">Поделиться активом</button>' +
             '<button type="button" class="tg-pill-btn" style="justify-content:center;background:rgba(235,87,87,0.16);color:#ff9a9a;" id="dr-clear-chat">Очистить историю</button>' +

@@ -9,6 +9,7 @@
   <link href="/css/bootstrap.min.css?3" rel="stylesheet">
   <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
   <link href="/css/auction.css?114" rel="stylesheet">
+  <link href="/css/gift-shop.css" rel="stylesheet">
   <style>
     .profile-glass {
       --glass-ink: #edf5ff;
@@ -193,8 +194,9 @@
         <div class="ios-nav">
           <a href="/">← Каталог</a>
           <div class="ios-nav-actions">
+            <button type="button" id="btn-browse-users" title="Найти профили других игроков">Люди</button>
             <button type="button" id="btn-cycle-bg" aria-controls="tg-bg-popover" aria-expanded="false">Фон</button>
-            <a href="/settings">Изменить</a>
+            <a href="/settings" id="btn-edit-prof">Изменить</a>
           </div>
         </div>
         <div class="tg-bg-popover" id="tg-bg-popover">
@@ -212,6 +214,12 @@
             </span>
           </div>
           <div class="ios-status" id="prof-status">online</div>
+          <div style="margin-top:8px;display:flex;justify-content:center;">
+            <button type="button" id="btn-like-prof" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:5px 14px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:transform .12s,background .15s;">
+              <span id="prof-heart-ico" style="color:#ff5e7d;font-size:15px;">♡</span>
+              <span id="prof-like-cnt">0</span>
+            </button>
+          </div>
 
           <div class="ios-actions">
             <a href="/messages" class="ios-act">
@@ -285,6 +293,24 @@
         <div class="ios-pane" id="tab-content"><p class="ios-empty">Загружаем активы…</p></div>
       </section>
     </main>
+    <dialog class="gift-dialog" id="gift-upgrade-dialog" aria-labelledby="gift-upgrade-title">
+      <h2 id="gift-upgrade-title"></h2>
+      <div class="gift-dialog-stage">
+        <img class="gift-dialog-original" id="gift-upgrade-art" alt="">
+        <div class="gift-dialog-reveal" id="gift-upgrade-reveal" hidden></div>
+      </div>
+      <p id="gift-upgrade-summary" aria-live="polite"></p>
+      <dl class="gift-traits" id="gift-upgrade-traits" hidden>
+        <div><dt>Модель</dt><dd id="gift-trait-model"></dd></div>
+        <div><dt>Фон</dt><dd id="gift-trait-backdrop"></dd></div>
+        <div><dt>Узор</dt><dd id="gift-trait-symbol"></dd></div>
+      </dl>
+      <p class="gift-error" id="gift-upgrade-error" role="alert"></p>
+      <div class="gift-dialog-buttons">
+        <button class="btn btn-default" id="gift-upgrade-close" type="button">Отмена</button>
+        <button class="btn btn-primary" id="gift-upgrade-confirm" type="button"></button>
+      </div>
+    </dialog>
   </div>
   <div id="ios-toast" class="ios-toast"></div>
 
@@ -295,6 +321,9 @@
     (function () {
       var currentTab = 'gifts';
       var appState = null;
+      var pathMatch = location.pathname.match(/^\/(?:u|user)\/(@?[a-zA-Z0-9_]{1,32})\/?$/);
+      var targetProfileUser = pathMatch ? pathMatch[1] : null;
+      var isPublicView = false;
       var toast = document.getElementById('ios-toast');
 
       function showToast(msg) {
@@ -314,6 +343,83 @@
       var audioEl = new Audio();
       var synthCtx = null;
       var synthTimer = null;
+
+      function giftPattern(glyph) {
+        return glyph ? '<span class="gift-pattern" aria-hidden="true">' +
+          ('<span>' + esc(glyph) + '</span>').repeat(25) + '</span>' : '';
+      }
+
+      function starsText(value) {
+        return Number(value).toLocaleString('ru-RU') + ' ★';
+      }
+
+      var giftDialog = document.getElementById('gift-upgrade-dialog');
+      var giftConfirm = document.getElementById('gift-upgrade-confirm');
+      var giftClose = document.getElementById('gift-upgrade-close');
+      var giftError = document.getElementById('gift-upgrade-error');
+      var giftArt = document.getElementById('gift-upgrade-art');
+      var giftReveal = document.getElementById('gift-upgrade-reveal');
+      var giftTraits = document.getElementById('gift-upgrade-traits');
+      var giftSummary = document.getElementById('gift-upgrade-summary');
+      var giftToUpgrade;
+      var upgradeTrigger;
+      var giftBusy = false;
+
+      function openGiftUpgrade(gift, trigger) {
+        giftToUpgrade = gift;
+        upgradeTrigger = trigger;
+        giftDialog.classList.remove('is-revealing');
+        document.getElementById('gift-upgrade-title').textContent = gift.title;
+        giftArt.src = gift.thumb;
+        giftReveal.replaceChildren();
+        giftReveal.hidden = giftTraits.hidden = true;
+        giftError.textContent = '';
+        giftSummary.textContent = 'Баланс ' + starsText(appState.user.stars_balance);
+        giftConfirm.hidden = false;
+        giftConfirm.textContent = 'Улучшить за ' + starsText(gift.upgrade_stars);
+        giftClose.textContent = 'Отмена';
+        giftDialog.showModal();
+      }
+
+      giftClose.addEventListener('click', function () { giftDialog.close(); });
+      giftDialog.addEventListener('cancel', function (event) { if (giftBusy) event.preventDefault(); });
+      giftDialog.addEventListener('close', function () {
+        var fallback = document.querySelector('[data-tab="gifts"]');
+        (upgradeTrigger?.isConnected ? upgradeTrigger : fallback)?.focus();
+      });
+      giftConfirm.addEventListener('click', async function () {
+        if (giftBusy || !giftToUpgrade) return;
+        giftBusy = giftConfirm.disabled = giftClose.disabled = true;
+        giftError.textContent = '';
+        try {
+          var response = await fetch('/api/gifts/regular/upgrade', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: giftToUpgrade.id, stars: giftToUpgrade.upgrade_stars })
+          });
+          var result = await response.json();
+          if (!result.ok) throw new Error(result.error || 'Не удалось улучшить подарок');
+          var gift = result.gift;
+          appState = result.state;
+          render();
+          window.LocalFragmentRefreshHeader?.(appState);
+          giftReveal.style.background = gift.backdrop_bg;
+          giftReveal.innerHTML = giftPattern(gift.symbol_icon) + '<img class="gift-model-' + esc(gift.model_key) +
+            '" src="' + esc(gift.thumb) + '" alt="">';
+          document.getElementById('gift-trait-model').textContent = gift.model;
+          document.getElementById('gift-trait-backdrop').textContent = gift.backdrop;
+          document.getElementById('gift-trait-symbol').textContent = gift.symbol;
+          giftSummary.textContent = gift.title + ' добавлен в коллекцию';
+          giftReveal.hidden = giftTraits.hidden = false;
+          giftConfirm.hidden = true;
+          giftClose.textContent = 'Готово';
+          giftDialog.classList.add('is-revealing');
+        } catch (problem) {
+          giftError.textContent = problem.message;
+        } finally {
+          giftBusy = giftConfirm.disabled = giftClose.disabled = false;
+          if (giftConfirm.hidden) giftClose.focus();
+        }
+      });
 
       function stopMusic() {
         isPlaying = false;
@@ -434,9 +540,23 @@
         if (!appState) return;
         var u = appState.user || {};
         var st = appState.settings || {};
+        document.getElementById('btn-cycle-bg').style.display = isPublicView ? 'none' : '';
+        document.getElementById('btn-edit-prof').style.display = isPublicView ? 'none' : '';
+        document.getElementById('row-mobile').style.display = isPublicView ? 'none' : '';
+        document.getElementById('row-wallet').style.display = isPublicView ? 'none' : '';
+        document.getElementById('music-add-btn').style.display = isPublicView ? 'none' : '';
+        var listTabBtn = document.querySelector('.ios-tab[data-tab="listings"]');
+        if (listTabBtn) listTabBtn.style.display = isPublicView ? 'none' : '';
+        var likeBtn = document.getElementById('btn-like-prof');
+        var likesCnt = u.likes_count != null ? u.likes_count : (u.profile_likes || []).length;
+        document.getElementById('prof-like-cnt').textContent = likesCnt;
+        document.getElementById('prof-heart-ico').textContent = u.liked_by_me ? '❤️' : '♡';
+        likeBtn.style.background = u.liked_by_me ? 'rgba(255,94,125,0.22)' : 'rgba(255,255,255,0.08)';
+        likeBtn.style.borderColor = u.liked_by_me ? 'rgba(255,94,125,0.55)' : 'rgba(255,255,255,0.12)';
         var nums = appState.owned_numbers || [];
         var unames = appState.owned_usernames || [];
         var gifts = appState.owned_gifts || [];
+        var regularGifts = appState.regular_gifts || [];
         var listings = appState.listings || [];
         var hist = appState.history || [];
 
@@ -505,35 +625,45 @@
           return '<img class="ios-float-gift" style="' + floatPos[i % floatPos.length] + '" src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" alt="">';
         }).join('');
 
-        document.getElementById('cnt-gifts').textContent = gifts.length ? '(' + gifts.length + ')' : '';
+        var giftCount = gifts.length + regularGifts.length;
+        document.getElementById('cnt-gifts').textContent = giftCount ? '(' + giftCount + ')' : '';
         document.getElementById('cnt-numbers').textContent = nums.length ? '(' + nums.length + ')' : '';
         document.getElementById('cnt-usernames').textContent = unames.length ? '(' + unames.length + ')' : '';
         document.getElementById('cnt-listings').textContent = listings.length ? '(' + listings.length + ')' : '';
 
         var box = document.getElementById('tab-content');
         if (currentTab === 'gifts') {
-          if (!gifts.length) { box.innerHTML = '<div class="ios-empty">В коллекции пока нет подарков. <a href="/cases">Посмотреть кейсы</a></div>'; return; }
-          box.innerHTML = '<div class="ios-gifts-grid">' + gifts.map(function (g, idx) {
+          var heading = '<div class="gift-profile-head"><h2>Подарки</h2><a class="ios-sell-btn" href="/gift-shop">Купить подарок</a></div>';
+          if (!giftCount) { box.innerHTML = heading + '<div class="ios-empty">Здесь появятся купленные подарки и призы из <a href="/cases">кейсов</a>.</div>'; return; }
+          var ordinary = regularGifts.length ? '<h3 class="gift-profile-section">Обычные</h3><div class="ios-gifts-grid">' +
+            regularGifts.map(function (gift) {
+              return '<div class="ios-gift-card"><div class="gift-plain-art"><img src="' + esc(gift.thumb) + '" alt=""></div>' +
+                '<strong>' + esc(gift.title) + '</strong><button type="button" class="ios-sell-btn js-upgrade-regular" data-id="' +
+                esc(gift.id) + '">Улучшить за ' + esc(starsText(gift.upgrade_stars)) + '</button></div>';
+            }).join('') + '</div>' : '';
+          var collectibles = gifts.length ? '<h3 class="gift-profile-section">Коллекционные</h3><div class="ios-gifts-grid">' + gifts.map(function (g, idx) {
             var bg = g.backdrop_bg || 'radial-gradient(circle,#262c36,#0b0d11)';
-            var details = [g.model, g.backdrop].filter(Boolean).join(' · ');
+            var details = [g.model, g.backdrop, g.symbol].filter(Boolean).join(' · ');
             return '<div class="ios-gift-card">' +
-              '<div class="ios-gift-bg" style="background:' + esc(bg) + ';"><img src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" alt=""></div>' +
+              '<div class="ios-gift-bg" style="background:' + esc(bg) + ';">' + giftPattern(g.symbol_icon) + '<img class="gift-model-' +
+                esc(g.model_key || '') + '" src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" alt=""></div>' +
               '<div style="font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(g.title) + '</div>' +
               (details ? '<div style="font-size:11px;color:var(--glass-muted);">' + esc(details) + '</div>' : '') +
               (g.collection_floor == null ? '' : '<div style="font-size:12px;color:var(--glass-accent);">От ' +
                 Number(g.collection_floor).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' TON</div>') +
-              '<div style="display:flex;gap:6px;margin-top:6px;">' +
+              (isPublicView ? '' : '<div style="display:flex;gap:6px;margin-top:6px;">' +
                 '<button type="button" class="ios-sell-btn js-pin-gift" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (g.pinned ? 'rgba(10,132,255,0.22);color:#54b2ff;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (g.pinned ? 'Закреплён ✓' : 'На фон') + '</button>' +
                 '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_gifts" data-idx="' + idx + '" data-lbl="' + esc(g.title) + '" style="flex:1;margin-top:0;">Продать</button>' +
-              '</div>' +
+              '</div>') +
             '</div>';
-          }).join('') + '</div>';
+          }).join('') + '</div>' : '';
+          box.innerHTML = heading + ordinary + collectibles;
         } else if (currentTab === 'numbers') {
           if (!nums.length) { box.innerHTML = '<div class="ios-empty">Пока нет анонимных номеров</div>'; return; }
           box.innerHTML = '<div class="ios-group" style="margin:0;">' + nums.map(function (n, idx) {
             return '<div class="ios-list-item">' +
               '<div><div style="font-weight:600;color:#fff;font-size:15px;">' + esc(n.number) + '</div><div style="font-size:12px;color:#8e8e93;">' + esc(n.price) + ' TON · ' + esc(n.source) + '</div></div>' +
-              '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_numbers" data-idx="' + idx + '" data-lbl="' + esc(n.number) + '">Продать</button>' +
+              (isPublicView ? '' : '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_numbers" data-idx="' + idx + '" data-lbl="' + esc(n.number) + '">Продать</button>') +
             '</div>';
           }).join('') + '</div>';
         } else if (currentTab === 'usernames') {
@@ -541,7 +671,7 @@
           box.innerHTML = '<div class="ios-group" style="margin:0;">' + unames.map(function (item, idx) {
             return '<div class="ios-list-item">' +
               '<div><div style="font-weight:600;color:#fff;font-size:15px;">' + esc(item.name) + '</div><div style="font-size:12px;color:#0a84ff;">' + esc(item.address) + ' · ' + esc(item.source) + '</div></div>' +
-              '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_usernames" data-idx="' + idx + '" data-lbl="' + esc(item.name) + '">Продать</button>' +
+              (isPublicView ? '' : '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_usernames" data-idx="' + idx + '" data-lbl="' + esc(item.name) + '">Продать</button>') +
             '</div>';
           }).join('') + '</div>';
         } else if (currentTab === 'listings') {
@@ -580,6 +710,12 @@
       }
 
       document.getElementById('tab-content').addEventListener('click', function (e) {
+        var upgradeButton = e.target.closest('.js-upgrade-regular');
+        if (upgradeButton) {
+          var gift = (appState.regular_gifts || []).find(function (entry) { return entry.id === upgradeButton.dataset.id; });
+          if (gift) openGiftUpgrade(gift, upgradeButton);
+          return;
+        }
         var pinBtn = e.target.closest('.js-pin-gift');
         if (pinBtn) {
           fetch('/api/pin_gift', {
@@ -709,12 +845,72 @@
         }
       });
 
-      fetch('/api/state').then(function (r) { return r.json(); }).then(function (data) {
-        appState = data;
-        render();
-      }).catch(function () {
-        document.getElementById('tab-content').innerHTML = '<p class="ios-empty">Не удалось загрузить активы. Обновите страницу.</p>';
+      document.getElementById('btn-like-prof').addEventListener('click', function () {
+        if (!appState || !appState.user) return;
+        fetch('/api/profile/like', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: appState.user.username })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (!res.ok) { showToast(res.error || 'Сначала войдите'); return; }
+          appState.user.liked_by_me = res.liked;
+          appState.user.likes_count = res.likes_count;
+          render();
+          showToast(res.liked ? '❤️ Сердечко поставлено!' : 'Сердечко убрано');
+        });
       });
+
+      document.getElementById('btn-browse-users').addEventListener('click', function (e) {
+        e.preventDefault();
+        fetch('/api/users').then(function (r) { return r.json(); }).then(function (res) {
+          if (!res.ok) return;
+          var listHtml = (res.users || []).map(function (usr) {
+            var av = usr.avatar_image
+              ? '<img src="' + esc(usr.avatar_image) + '" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">'
+              : '<span style="width:34px;height:34px;border-radius:50%;background:linear-gradient(180deg,#64b5ff,#0a84ff);display:inline-flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex-shrink:0;">' + esc((usr.avatar_emoji || usr.name || 'U').charAt(0).toUpperCase()) + '</span>';
+            return '<a href="/u/' + encodeURIComponent(usr.username.replace(/^@/, '')) + '" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:#12161b;color:#fff;text-decoration:none;gap:10px;">' +
+              '<span style="display:flex;align-items:center;gap:10px;min-width:0;">' + av +
+                '<span><strong style="display:block;font-size:14px;">' + esc(usr.name) + '</strong><span style="font-size:12px;color:#54b2ff;">' + esc(usr.username) + '</span></span>' +
+              '</span>' +
+              '<span style="font-size:12px;color:#ff5e7d;font-weight:600;">❤️ ' + (usr.likes_count || 0) + '</span>' +
+            '</a>';
+          }).join('');
+          window.LocalFragmentForm && window.LocalFragmentForm({
+            title: 'Профили игроков',
+            subtitle: 'Выберите профиль, чтобы посмотреть коллекцию и поставить ❤️',
+            okText: 'Закрыть',
+            hideCancel: true,
+            fields: []
+          });
+          var md = document.querySelector('.lf-md-sub');
+          if (md) md.insertAdjacentHTML('afterend', '<div style="display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;margin-top:8px;">' + listHtml + '</div>');
+        });
+      });
+
+      if (targetProfileUser) {
+        fetch('/api/profile?username=' + encodeURIComponent(targetProfileUser)).then(function (r) { return r.json(); }).then(function (res) {
+          if (!res.ok) { showToast(res.error || 'Профиль не найден'); return; }
+          isPublicView = !res.is_self;
+          var p = res.profile;
+          appState = {
+            user: p,
+            settings: { show_premium_badge: p.show_premium_badge, show_floating_gifts: p.show_floating_gifts },
+            owned_gifts: p.owned_gifts || [],
+            owned_numbers: p.owned_numbers || [],
+            owned_usernames: p.owned_usernames || [],
+            listings: []
+          };
+          render();
+        }).catch(function () {
+          document.getElementById('tab-content').innerHTML = '<p class="ios-empty">Не удалось загрузить профиль.</p>';
+        });
+      } else {
+        fetch('/api/state').then(function (r) { return r.json(); }).then(function (data) {
+          appState = data;
+          render();
+        }).catch(function () {
+          document.getElementById('tab-content').innerHTML = '<p class="ios-empty">Не удалось загрузить активы. Обновите страницу.</p>';
+        });
+      }
     })();
   </script>
 </body>
