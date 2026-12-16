@@ -2150,7 +2150,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 else:
                     img = None
                 sticker = payload.get('sticker')
-                if not (isinstance(sticker, str) and sticker.startswith('/file/gifts/')):
+                if not (isinstance(sticker, str) and (sticker.startswith('/file/gifts/') or sticker.startswith('/file/stickers/'))):
                     sticker = None
                 gif = payload.get('gif')
                 if not (isinstance(gif, str) and (gif.startswith('data:image/') or gif.startswith('/')) and len(gif) <= 900000):
