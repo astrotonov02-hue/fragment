@@ -5,8 +5,25 @@
 }
 .gift-shop-title { font: 700 clamp(32px, 6vw, 56px)/1 Roboto, sans-serif; letter-spacing: -.05em; margin: 8px 0; }
 .gift-shop-head p { color: #aab8ca; margin: 0; }
-.gift-shop-links { display: flex; gap: 10px 16px; flex-wrap: wrap; align-items: center; }
-.gift-shop-star { font-weight: 700; color: #ffce75; }
+.gift-shop-back {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 10px;
+  background: #202a38; border: 1px solid rgba(255,255,255,0.07); color: #9cb2c9;
+  font-size: 13px; font-weight: 500; text-decoration: none; margin-bottom: 6px;
+}
+.gift-shop-back:hover { background: #293647; color: #fff; text-decoration: none; }
+.gift-shop-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.gift-shop-star {
+  display: inline-flex; align-items: center; gap: 5px; padding: 8px 13px; border-radius: 10px;
+  background: #202a38; border: 1px solid rgba(255,206,117,0.28);
+  font-weight: 700; font-size: 13px; line-height: 1.2; color: #ffce75;
+}
+.gift-shop-links a {
+  display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 10px;
+  background: #242e3b; border: 1px solid rgba(255,255,255,0.08);
+  color: #eef4fc; font-size: 13px; font-weight: 600; line-height: 1.2; text-decoration: none;
+  transition: background .15s, border-color .15s;
+}
+.gift-shop-links a:hover { background: #2d3a4b; border-color: rgba(84,178,255,0.45); color: #fff; text-decoration: none; }
 .gift-shop-tools { display: flex; align-items: center; gap: 16px; margin: 0 0 18px; }
 .gift-shop-tools .form-control { flex: 1; min-width: 0; }
 .gift-shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr)); gap: 12px; }
