@@ -139,7 +139,7 @@
             '<td><b>' + Number(u.ton_balance || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + '</b> TON · ' +
               Number(u.usdt_balance || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' USDT · ' +
               Number(u.stars_balance || 0).toLocaleString('ru-RU') + ' ★' +
-              (u.premium_months > 0 ? ' <span class="adm-pill">Prem ' + u.premium_months + 'м</span>' : '') + '</td>' +
+              ((u.premium_lifetime || u.premium_months >= 9999) ? ' <span class="adm-pill">Prem Lifetime</span>' : (u.premium_months > 0 ? ' <span class="adm-pill">Prem ' + u.premium_months + 'м</span>' : '')) + '</td>' +
             '<td style="font-size:12px;color:#9fb2c7;">🎁 ' + u.gifts_count + ' · 📱 ' + u.numbers_count + ' · 💎 ' + u.usernames_count + '</td>' +
             '<td><div class="adm-actions">' +
               '<button type="button" class="adm-btn js-grant" data-id="' + u.id + '" data-u="' + esc(u.username) + '">Выдать</button>' +

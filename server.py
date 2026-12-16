@@ -289,7 +289,12 @@ def merge_defaults(state):
     w_val = str(u_obj.get('wallet') or '')
     if not w_val or '...' in w_val or len(w_val) < 32:
         u_obj['wallet'] = full_wallet_addr(u_obj.get('username') or u_obj.get('name') or 'fragment')
-    u_obj['is_creator'] = str(u_obj.get('username') or '').lower() in CREATOR_USERNAMES
+    is_cr = str(u_obj.get('username') or '').lower() in CREATOR_USERNAMES
+    u_obj['is_creator'] = is_cr
+    if is_cr:
+        u_obj['premium_lifetime'] = True
+        if int(u_obj.get('premium_months') or 0) < 9999:
+            u_obj['premium_months'] = 9999
     for chat in state['chats']:
         for index, message in enumerate(chat['messages']):
             message.setdefault('id', f'legacy_{chat["id"]}_{index}')
@@ -1207,6 +1212,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'usdt_balance': uu.get('usdt_balance', 0),
                     'stars_balance': uu.get('stars_balance', 0),
                     'premium_months': uu.get('premium_months', 0),
+                    'premium_lifetime': bool(uu.get('premium_lifetime') or int(uu.get('premium_months') or 0) >= 9999),
                     'is_creator': bool(uu.get('is_creator')),
                     'gifts_count': len(ust.get('owned_gifts', [])),
                     'numbers_count': len(ust.get('owned_numbers', [])),
@@ -1242,6 +1248,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'avatar_image': tu.get('avatar_image', ''),
                     'profile_bg': tu.get('profile_bg', ''),
                     'premium_months': tu.get('premium_months', 0),
+                    'premium_lifetime': bool(tu.get('premium_lifetime') or int(tu.get('premium_months') or 0) >= 9999),
                     'premium_emoji': tu.get('premium_emoji', ''),
                     'show_premium_badge': tset.get('show_premium_badge', False),
                     'show_floating_gifts': tset.get('show_floating_gifts', True),
