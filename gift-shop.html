@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Обычные подарки — Fragment</title>
+  <link href="/css/font-roboto.css?1" rel="stylesheet">
+  <link href="/css/bootstrap.min.css?3" rel="stylesheet">
+  <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
+  <link href="/css/auction.css?114" rel="stylesheet">
+  <link href="/css/gift-shop.css" rel="stylesheet">
+</head>
+<body>
+  <header class="tm-header">
+    <div class="tm-header-logo"><a href="/" class="tm-logo" aria-label="Fragment"><i class="tm-logo-icon"></i><i class="tm-logo-text"></i></a></div>
+    <div class="tm-header-actions tm-header-actions-wide"></div>
+  </header>
+  <main class="gift-shop">
+    <header class="gift-shop-head">
+      <div>
+        <a href="/gifts">← Коллекции</a>
+        <h1 class="gift-shop-title">Обычные подарки</h1>
+        <p>Купите подарок за Stars и улучшите его в профиле.</p>
+      </div>
+      <nav class="gift-shop-links" aria-label="Подарки и Stars">
+        <output class="gift-shop-star" id="gift-shop-balance" aria-label="Ваш баланс Stars"></output>
+        <a href="/stars">Купить Stars</a>
+        <a href="/my/assets">Мои подарки</a>
+      </nav>
+    </header>
+    <div class="gift-shop-tools">
+      <input type="search" class="form-control tm-input" id="gift-shop-search" placeholder="Поиск подарков" aria-label="Поиск подарков">
+    </div>
+    <p class="gift-shop-status" id="gift-shop-status" role="status">Загружаем подарки…</p>
+    <div class="gift-shop-grid" id="gift-shop-grid"></div>
+  </main>
+  <dialog class="gift-dialog" id="gift-buy-dialog" aria-labelledby="gift-buy-title">
+    <h2 id="gift-buy-title"></h2>
+    <div class="gift-plain-art"><img id="gift-buy-art" alt=""></div>
+    <p id="gift-buy-details"></p>
+    <p class="gift-error" id="gift-buy-error" role="alert"></p>
+    <div class="gift-dialog-buttons">
+      <button class="btn btn-default" id="gift-buy-close" type="button">Отмена</button>
+      <button class="btn btn-primary" id="gift-buy-confirm" type="button"></button>
+      <a class="btn btn-primary" href="/my/assets" id="gift-buy-profile" hidden>Открыть профиль</a>
+    </div>
+  </dialog>
+  <script src="/js/jquery.min.js?1"></script>
+  <script src="/js/bootstrap.min.js"></script>
+  <script src="/js/local-clone.js"></script>
+  <script>
+    (() => {
+      const byId = id => document.getElementById(id);
+      const grid = byId('gift-shop-grid');
+      const search = byId('gift-shop-search');
+      const status = byId('gift-shop-status');
+      const dialog = byId('gift-buy-dialog');
+      const confirm = byId('gift-buy-confirm');
+      const close = byId('gift-buy-close');
+      const profile = byId('gift-buy-profile');
+      const error = byId('gift-buy-error');
+      let gifts = [];
+      let state;
+      let selected;
+      let operation;
+      let busy = false;
+      let cartTrigger;
+      const stars = value => value.toLocaleString('ru-RU') + ' ★';
+
+      function render() {
+        const query = search.value.trim().toLowerCase();
+        const found = gifts.filter(gift => gift.title.toLowerCase().includes(query) || gift.slug.includes(query));
+        status.textContent = found.length ? '' : 'Подарки не найдены';
+        grid.replaceChildren(...found.map(gift => {
+          const card = document.createElement('article');
+          card.className = 'gift-shop-card';
+          const art = new Image();
+          art.src = gift.thumb;
+          art.alt = '';
+          art.loading = 'lazy';
+          const name = document.createElement('h2');
+          name.textContent = gift.title;
+          const upgrade = document.createElement('p');
+          upgrade.textContent = 'Улучшение ' + stars(gift.upgrade_stars);
+          const buy = document.createElement('button');
+          buy.type = 'button';
+          buy.className = 'btn btn-default';
+          buy.textContent = 'Купить за ' + stars(gift.buy_stars);
+          buy.addEventListener('click', () => showBuy(gift, buy));
+          card.append(art, name, upgrade, buy);
+          return card;
+        }));
+      }
+
+      function refreshBalance() {
+        byId('gift-shop-balance').textContent = state?.authenticated ? stars(state.user.stars_balance) : '';
+      }
+
+      function showBuy(gift, trigger) {
+        if (!state?.authenticated) {
+          window.LocalFragmentAuthModal?.('login');
+          return;
+        }
+        selected = gift;
+        cartTrigger = trigger;
+        operation = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+          byte => byte.toString(16).padStart(2, '0')).join('');
+        byId('gift-buy-title').textContent = gift.title;
+        byId('gift-buy-art').src = gift.thumb;
+        byId('gift-buy-details').textContent = 'Улучшение в профиле стоит ' + stars(gift.upgrade_stars);
+        error.textContent = '';
+        confirm.hidden = false;
+        confirm.textContent = 'Купить за ' + stars(gift.buy_stars);
+        confirm.disabled = false;
+        profile.hidden = true;
+        close.textContent = 'Отмена';
+        dialog.showModal();
+      }
+
+      close.addEventListener('click', () => dialog.close());
+      dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+      dialog.addEventListener('close', () => cartTrigger?.focus());
+      confirm.addEventListener('click', async () => {
+        if (busy || !selected) return;
+        busy = confirm.disabled = close.disabled = true;
+        error.textContent = '';
+        try {
+          const response = await fetch('/api/gifts/regular/buy', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug: selected.slug, id: operation, stars: selected.buy_stars })
+          });
+          const result = await response.json();
+          if (!result.ok) throw new Error(result.error || 'Не удалось купить подарок');
+          state = result.state;
+          refreshBalance();
+          window.LocalFragmentRefreshHeader?.(state);
+          byId('gift-buy-details').textContent = 'Подарок добавлен в профиль.';
+          confirm.hidden = true;
+          profile.hidden = false;
+          close.textContent = 'Закрыть';
+          profile.focus();
+        } catch (problem) {
+          error.textContent = problem.message;
+        } finally {
+          busy = confirm.disabled = close.disabled = false;
+        }
+      });
+
+      search.addEventListener('input', () => { if (gifts.length) render(); });
+      Promise.all(['/api/gifts/regular', '/api/state'].map(async url => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Не удалось загрузить подарки. Обновите страницу.');
+        return response.json();
+      })).then(([catalog, account]) => {
+        gifts = catalog.gifts;
+        state = account;
+        refreshBalance();
+        render();
+      }).catch(problem => { status.textContent = problem.message; });
+    })();
+  </script>
+</body>
+</html>
