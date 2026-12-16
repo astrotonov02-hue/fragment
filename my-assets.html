@@ -106,16 +106,46 @@
     .ios-act:hover { background: #badfff3d; color: var(--glass-accent); text-decoration: none; }
     .ios-act svg { width: 19px; height: 19px; fill: currentColor; }
     .ios-music-bar {
-      margin: 12px; padding: 9px; background: var(--glass-element); border: 1px solid var(--glass-edge); border-radius: 17px;
-      display: flex; align-items: center; gap: 7px;
+      margin: 12px; padding: 12px; background: linear-gradient(145deg, rgba(35,54,82,0.62), rgba(19,29,46,0.82));
+      border: 1px solid rgba(160,208,255,0.22); border-radius: 18px;
+      box-shadow: 0 10px 26px rgba(6,12,24,0.36); backdrop-filter: blur(14px);
     }
-    .ios-music-play {
-      width: 34px; height: 34px; border-radius: 50%; border: 0; flex: none;
-      background: var(--glass-accent); color: #1d3445; display: grid; place-items: center; font-size: 13px;
+    .ios-music-top { display: flex; align-items: center; gap: 10px; }
+    .ios-music-cover {
+      width: 42px; height: 42px; border-radius: 12px; flex: none;
+      background: linear-gradient(135deg, #248bda, #6d5dfc);
+      display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding: 10px 8px;
+      box-shadow: 0 4px 12px rgba(36,139,218,0.35);
     }
+    .ios-eq-bar { width: 3.5px; height: 6px; border-radius: 3px; background: #fff; transition: height .15s; }
+    .ios-music-bar.playing .ios-eq-bar:nth-child(1) { animation: eqBounce .7s ease-in-out infinite; }
+    .ios-music-bar.playing .ios-eq-bar:nth-child(2) { animation: eqBounce .55s ease-in-out .15s infinite; }
+    .ios-music-bar.playing .ios-eq-bar:nth-child(3) { animation: eqBounce .65s ease-in-out .3s infinite; }
+    .ios-music-bar.playing .ios-eq-bar:nth-child(4) { animation: eqBounce .5s ease-in-out .1s infinite; }
+    @keyframes eqBounce { 0%, 100% { height: 5px; } 50% { height: 20px; } }
     .ios-music-meta { flex: 1; min-width: 0; }
-    .ios-music-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ios-music-sub { font-size: 11px; color: var(--glass-muted); }
+    .ios-music-title { font-size: 13.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ios-music-sub { font-size: 11.5px; color: #9cb6d1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ios-music-prog-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+    .ios-music-time { font-size: 10.5px; color: #8da6c2; font-variant-numeric: tabular-nums; min-width: 32px; }
+    .ios-music-prog {
+      flex: 1; height: 5px; border-radius: 99px; background: rgba(255,255,255,0.12);
+      cursor: pointer; position: relative; overflow: hidden;
+    }
+    .ios-music-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #54b2ff, #8c7bff); }
+    .ios-music-ctrls { display: flex; align-items: center; justify-content: space-between; margin-top: 9px; gap: 6px; }
+    .ios-music-play {
+      width: 36px; height: 36px; border-radius: 50%; border: 0; flex: none; cursor: pointer;
+      background: linear-gradient(135deg, #54b2ff, #248bda); color: #fff; display: grid; place-items: center; font-size: 13px;
+      box-shadow: 0 4px 12px rgba(36,139,218,0.4);
+    }
+    .ios-music-play:disabled { opacity: 0.4; cursor: not-allowed; }
+    .ios-m-icon {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1); color: #d6e4f2;
+      border-radius: 9px; padding: 5px 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .ios-m-icon:hover:not(:disabled) { background: rgba(84,178,255,0.22); color: #fff; }
+    .ios-m-icon:disabled { opacity: 0.35; cursor: not-allowed; }
     .ios-group { margin: 0 12px 12px; background: var(--glass-element); border: 1px solid var(--glass-edge); border-radius: 17px; overflow: hidden; }
     .ios-cell { padding: 10px 13px; border-bottom: 1px solid #ffffff10; cursor: pointer; }
     .ios-cell:last-child { border-bottom: 0; }
@@ -255,14 +285,33 @@
           </div>
         </section>
 
-        <div class="ios-music-bar">
-          <button type="button" id="music-play-btn" class="ios-music-play" aria-label="Воспроизвести или поставить на паузу">▶</button>
-          <div class="ios-music-meta">
-            <div class="ios-music-title" id="music-title">Midnight TON</div>
-            <div class="ios-music-sub" id="music-artist">VANTA · Profile Music</div>
+        <div class="ios-music-bar" id="ios-music-player">
+          <input type="file" id="music-file-input" accept="audio/*" style="display:none !important;">
+          <div class="ios-music-top">
+            <div class="ios-music-cover" aria-hidden="true">
+              <span class="ios-eq-bar"></span><span class="ios-eq-bar"></span><span class="ios-eq-bar"></span><span class="ios-eq-bar"></span>
+            </div>
+            <div class="ios-music-meta">
+              <div class="ios-music-title" id="music-title">Музыка не добавлена</div>
+              <div class="ios-music-sub" id="music-artist">Добавьте свой трек (+)</div>
+            </div>
+            <button type="button" id="music-play-btn" class="ios-music-play" aria-label="Воспроизвести или пауза">▶</button>
           </div>
-          <button type="button" id="music-next-btn" class="ios-sell-btn" aria-label="Следующий трек" title="Следующий трек">⏭</button>
-          <button type="button" id="music-add-btn" class="ios-sell-btn" aria-label="Добавить песню" title="Добавить песню">+</button>
+          <div class="ios-music-prog-row">
+            <span class="ios-music-time" id="music-cur-time">0:00</span>
+            <div class="ios-music-prog" id="music-prog"><div class="ios-music-fill" id="music-fill"></div></div>
+            <span class="ios-music-time" id="music-dur-time">0:00</span>
+          </div>
+          <div class="ios-music-ctrls">
+            <div style="display:flex;gap:5px;">
+              <button type="button" id="music-prev-btn" class="ios-m-icon" title="Предыдущий">⏮</button>
+              <button type="button" id="music-next-btn" class="ios-m-icon" title="Следующий">⏭</button>
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button type="button" id="music-del-btn" class="ios-m-icon" title="Удалить трек" style="color:#ff9a9a;">✕</button>
+              <button type="button" id="music-add-btn" class="ios-m-icon" title="Добавить песню">+ Добавить</button>
+            </div>
+          </div>
         </div>
 
         <div class="ios-group">
@@ -472,51 +521,145 @@
         synthTimer = setInterval(tick, 1400);
       }
 
+      function fmtSec(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+        return m + ':' + (s < 10 ? '0' + s : s);
+      }
+
+      audioEl.addEventListener('timeupdate', function () {
+        var dur = audioEl.duration || 0;
+        var cur = audioEl.currentTime || 0;
+        document.getElementById('music-cur-time').textContent = fmtSec(cur);
+        document.getElementById('music-dur-time').textContent = fmtSec(dur);
+        document.getElementById('music-fill').style.width = dur > 0 ? ((cur / dur) * 100).toFixed(1) + '%' : '0%';
+      });
+      audioEl.addEventListener('ended', function () {
+        document.getElementById('music-next-btn').click();
+      });
+
+      document.getElementById('music-prog').addEventListener('click', function (e) {
+        if (!audioEl.duration) return;
+        var rect = this.getBoundingClientRect();
+        var pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        audioEl.currentTime = pct * audioEl.duration;
+      });
+
       function toggleMusic() {
-        if (!appState || !appState.user || !appState.user.tracks.length) return;
-        if (isPlaying) { stopMusic(); return; }
+        if (!appState || !appState.user || !(appState.user.tracks || []).length) return;
+        if (isPlaying) {
+          stopMusic();
+          document.getElementById('ios-music-player').classList.remove('playing');
+          return;
+        }
         var track = appState.user.tracks[appState.user.active_track || 0] || appState.user.tracks[0];
         isPlaying = true;
         document.getElementById('music-play-btn').textContent = '⏸';
+        document.getElementById('ios-music-player').classList.add('playing');
         if (track.url && track.url.indexOf('synth:') === 0) playSynth(track.url);
         else {
           audioEl.src = track.url;
-          audioEl.play().catch(function () { showToast('Не удалось воспроизвести URL'); stopMusic(); });
+          audioEl.play().catch(function () {
+            showToast('Не удалось воспроизвести трек');
+            stopMusic();
+            document.getElementById('ios-music-player').classList.remove('playing');
+          });
         }
       }
 
-      document.getElementById('music-play-btn').addEventListener('click', toggleMusic);
-      document.getElementById('music-next-btn').addEventListener('click', function () {
-        if (!appState || !appState.user.tracks.length) return;
-        var next = ((appState.user.active_track || 0) + 1) % appState.user.tracks.length;
+      function selectTrack(idx) {
         var wasPlaying = isPlaying;
         stopMusic();
+        document.getElementById('ios-music-player').classList.remove('playing');
+        if (isPublicView) {
+          appState.user.active_track = idx;
+          render();
+          if (wasPlaying) toggleMusic();
+          return;
+        }
         fetch('/api/music', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'select', index: next })
+          body: JSON.stringify({ action: 'select', index: idx })
         }).then(function (r) { return r.json(); }).then(function (res) {
           if (res.ok) { appState = res.state; render(); if (wasPlaying) toggleMusic(); }
         });
+      }
+
+      document.getElementById('music-play-btn').addEventListener('click', toggleMusic);
+      document.getElementById('music-prev-btn').addEventListener('click', function () {
+        var len = (appState && appState.user && appState.user.tracks || []).length;
+        if (!len) return;
+        var prev = ((appState.user.active_track || 0) - 1 + len) % len;
+        selectTrack(prev);
+      });
+      document.getElementById('music-next-btn').addEventListener('click', function () {
+        var len = (appState && appState.user && appState.user.tracks || []).length;
+        if (!len) return;
+        var next = ((appState.user.active_track || 0) + 1) % len;
+        selectTrack(next);
+      });
+      document.getElementById('music-del-btn').addEventListener('click', function () {
+        if (isPublicView || !appState || !(appState.user.tracks || []).length) return;
+        stopMusic();
+        document.getElementById('ios-music-player').classList.remove('playing');
+        fetch('/api/music', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', index: appState.user.active_track || 0 })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (res.ok) { appState = res.state; render(); showToast('Трек удалён'); }
+        });
+      });
+
+      var musicFileInp = document.getElementById('music-file-input');
+      var uploadedAudioData = null;
+      musicFileInp.addEventListener('change', function () {
+        var f = musicFileInp.files && musicFileInp.files[0];
+        musicFileInp.value = '';
+        if (!f) return;
+        if (f.size > 4.2 * 1024 * 1024) { showToast('Файл больше 4 МБ'); return; }
+        var rd = new FileReader();
+        rd.onload = function () {
+          uploadedAudioData = rd.result;
+          var tInp = document.querySelector('.lf-md input[data-fid="title"]');
+          var uInp = document.querySelector('.lf-md input[data-fid="url"]');
+          if (tInp && !tInp.value.trim()) tInp.value = f.name.replace(/\.[^.]+$/, '');
+          if (uInp) uInp.value = 'Файл выбран: ' + f.name;
+        };
+        rd.readAsDataURL(f);
       });
 
       document.getElementById('music-add-btn').addEventListener('click', function () {
+        uploadedAudioData = null;
         window.LocalFragmentForm({
-          title: 'Добавить трек в профиль',
-          okText: 'Добавить',
+          title: 'Добавить свой трек',
+          subtitle: 'Загрузите MP3 с устройства или вставьте ссылку на аудио',
+          okText: 'Сохранить трек',
           fields: [
-            { id: 'title', label: 'Название трека', placeholder: 'Midnight City' },
-            { id: 'artist', label: 'Исполнитель', value: (appState && appState.user && appState.user.name) || 'dj' },
-            { id: 'url', label: 'Ссылка на MP3 или synth:astral', value: 'synth:astral' }
+            { id: 'title', label: 'Название трека', placeholder: 'Моя песня' },
+            { id: 'artist', label: 'Исполнитель', value: (appState && appState.user && appState.user.name) || '' },
+            { id: 'url', label: 'Ссылка на MP3 (или нажмите Выбрать файл ниже)', placeholder: 'https://.../song.mp3' }
           ]
         }).then(function (vals) {
           if (!vals || !vals.title.trim()) return;
+          var finalUrl = uploadedAudioData || (vals.url || '').trim();
+          if (!finalUrl || finalUrl.indexOf('Файл выбран:') === 0) { showToast('Выберите аудиофайл или вставьте ссылку'); return; }
           fetch('/api/music', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'add', title: vals.title.trim(), artist: (vals.artist || 'dj').trim(), url: (vals.url || 'synth:astral').trim() })
+            body: JSON.stringify({ action: 'add', title: vals.title.trim(), artist: (vals.artist || 'Artist').trim(), url: finalUrl })
           }).then(function (r) { return r.json(); }).then(function (res) {
             if (res.ok) { appState = res.state; render(); showToast('Трек добавлен!'); }
+            else showToast(res.error || 'Ошибка');
           });
         });
+        var sub = document.querySelector('.lf-md-sub');
+        if (sub) {
+          var pickBtn = document.createElement('button');
+          pickBtn.type = 'button';
+          pickBtn.textContent = 'Выбрать аудиофайл (MP3/WAV/OGG)';
+          pickBtn.style.cssText = 'margin:8px 0 4px;width:100%;padding:9px;border-radius:10px;border:1px solid rgba(84,178,255,0.45);background:rgba(84,178,255,0.16);color:#8ad0ff;font-weight:700;cursor:pointer;';
+          pickBtn.onclick = function () { musicFileInp.click(); };
+          sub.insertAdjacentElement('afterend', pickBtn);
+        }
       });
 
       function listForSale(bucket, idx, label) {
@@ -633,9 +776,19 @@
 
         var tracks = u.tracks || [];
         var tr = tracks[u.active_track || 0] || tracks[0];
+        document.getElementById('music-del-btn').style.display = (isPublicView || !tracks.length) ? 'none' : '';
+        document.getElementById('music-play-btn').disabled = !tracks.length;
+        document.getElementById('music-prev-btn').disabled = tracks.length < 2;
+        document.getElementById('music-next-btn').disabled = tracks.length < 2;
         if (tr) {
           document.getElementById('music-title').textContent = tr.title;
-          document.getElementById('music-artist').textContent = tr.artist + ' · ' + (tr.duration || '3:00');
+          document.getElementById('music-artist').textContent = (tr.artist || 'Artist') + (tracks.length > 1 ? ' · ' + ((u.active_track || 0) + 1) + '/' + tracks.length : '');
+        } else {
+          document.getElementById('music-title').textContent = 'Музыка не добавлена';
+          document.getElementById('music-artist').textContent = isPublicView ? 'У пользователя пока нет треков' : 'Нажмите + Добавить, чтобы поставить свой трек';
+          document.getElementById('music-cur-time').textContent = '0:00';
+          document.getElementById('music-dur-time').textContent = '0:00';
+          document.getElementById('music-fill').style.width = '0%';
         }
 
         var floatPos = [
