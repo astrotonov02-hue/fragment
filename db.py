@@ -565,6 +565,13 @@ def update_user_username(user_id, new_username):
             conn.execute('UPDATE users SET username = ? WHERE id = ?', (new_username, user_id))
 
 
+def update_user_password(user_id, new_password):
+    pw_hash = hash_password(new_password)
+    with DB_LOCK:
+        with _connect() as conn:
+            conn.execute('UPDATE users SET password_hash = ? WHERE id = ?', (pw_hash, user_id))
+
+
 def log_tx(ts, username, action, amount):
     with DB_LOCK:
         with _connect() as conn:

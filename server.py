@@ -19,6 +19,15 @@ def full_wallet_addr(seed):
     return 'UQ' + body
 TYPING_STATUS = {}
 CREATOR_USERNAMES = {'@clouder', '@owner'}
+import hmac
+import secrets
+ADMIN_OWNER_USERNAME = '@owner'
+ADMIN_ACCESS_CODE = 'hhj9AGDS9HJ=IFJ'
+ADMIN_TOKENS = {}
+
+
+def is_admin_owner(auth_user):
+    return bool(auth_user and str(auth_user.get('username') or '').lower() == ADMIN_OWNER_USERNAME)
 import urllib.parse
 import urllib.request
 import uuid
@@ -1092,6 +1101,18 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    def verify_admin_token(self, auth_user):
+        if not is_admin_owner(auth_user):
+            return False
+        tok = (self.headers.get('X-Admin-Token') or '').strip()
+        if not tok:
+            return False
+        rec = ADMIN_TOKENS.get(tok)
+        if not rec or rec['uid'] != auth_user['id'] or (time.time() - rec['ts']) > 21600:
+            ADMIN_TOKENS.pop(tok, None)
+            return False
+        return True
+
     def get_auth_user(self):
         cookie = self.headers.get('Cookie', '')
         m = re.search(r'(?:^|;\s*)frag_session=([a-zA-Z0-9]+)', cookie)
@@ -1162,6 +1183,40 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'likes_count': len(likes),
                 })
             return self.send_json(200, {'ok': True, 'users': out})
+
+        if path in ('/admin', '/admin.html'):
+            if not is_admin_owner(auth_user):
+                return self.send_html(403, '<!doctype html><html><body style="background:#0f151f;color:#ff8a8a;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;"><div><h2>403 · Доступ запрещён</h2><p style="color:#8da2b8;">Эта панель доступна только для @owner.</p></div></body></html>')
+            target = ROOT / 'admin.html'
+            return self.send_html(200, target.read_text(encoding='utf-8'))
+
+        if path == '/api/admin/overview':
+            if not self.verify_admin_token(auth_user):
+                return self.send_json(403, {'ok': False, 'error': 'Доступ запрещён'})
+            users_out = []
+            for u_obj in db.registered_users().values():
+                ust = db.load_user_state(u_obj['id'], merge_defaults, DEFAULT_STATE)
+                uu = ust.get('user', {})
+                users_out.append({
+                    'id': u_obj['id'],
+                    'username': u_obj['username'],
+                    'name': uu.get('name') or u_obj['name'],
+                    'phone': u_obj.get('phone', ''),
+                    'ton_balance': uu.get('ton_balance', 0),
+                    'usdt_balance': uu.get('usdt_balance', 0),
+                    'stars_balance': uu.get('stars_balance', 0),
+                    'premium_months': uu.get('premium_months', 0),
+                    'is_creator': bool(uu.get('is_creator')),
+                    'gifts_count': len(ust.get('owned_gifts', [])),
+                    'numbers_count': len(ust.get('owned_numbers', [])),
+                    'usernames_count': len(ust.get('owned_usernames', [])),
+                })
+            return self.send_json(200, {
+                'ok': True,
+                'users': users_out,
+                'listings_count': len(shared_listings()),
+                'chats_count': len(db.list_shared_chats()),
+            })
 
         if path == '/api/profile':
             qs = urllib.parse.parse_qs(parsed.query)
@@ -2768,6 +2823,74 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             state['history'].insert(0, {'time': now, 'action': f'Achievement: {label}', 'amount': f'+{reward} TON'})
             save_state(state)
             return self.send_json(200, {'ok': True, 'reward': reward, 'state': state_response(state, auth_user)})
+
+        if path == '/api/admin/auth':
+            if not is_admin_owner(auth_user):
+                return self.send_json(403, {'ok': False, 'error': 'Доступ запрещён'})
+            code = str(payload.get('code') or '')
+            if not hmac.compare_digest(code, ADMIN_ACCESS_CODE):
+                return self.send_json(403, {'ok': False, 'error': 'Неверный код доступа'})
+            tok = secrets.token_hex(24)
+            ADMIN_TOKENS[tok] = {'uid': auth_user['id'], 'ts': time.time()}
+            return self.send_json(200, {'ok': True, 'token': tok})
+
+        if path == '/api/admin/grant':
+            if not self.verify_admin_token(auth_user):
+                return self.send_json(403, {'ok': False, 'error': 'Доступ запрещён'})
+            try:
+                t_uid = int(payload.get('user_id'))
+            except (TypeError, ValueError):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректный user_id'})
+            if t_uid not in db.registered_users():
+                return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
+            tst = db.load_user_state(t_uid, merge_defaults, DEFAULT_STATE)
+            tu = tst['user']
+            ton_d = round(float(payload.get('ton') or 0), 4)
+            usdt_d = round(float(payload.get('usdt') or 0), 4)
+            stars_d = int(payload.get('stars') or 0)
+            prem_d = int(payload.get('premium_months') or 0)
+            tu['ton_balance'] = round(max(0.0, tu.get('ton_balance', 0) + ton_d), 4)
+            tu['usdt_balance'] = round(max(0.0, tu.get('usdt_balance', 0) + usdt_d), 4)
+            tu['stars_balance'] = max(0, int(tu.get('stars_balance', 0)) + stars_d)
+            tu['premium_months'] = max(0, int(tu.get('premium_months', 0)) + prem_d)
+            tst['history'].insert(0, {'time': now, 'action': 'Admin grant (@owner)', 'amount': f'+{ton_d} TON / +{usdt_d} USDT / +{stars_d} ★'})
+            db.save_user_state(t_uid, tst)
+            return self.send_json(200, {'ok': True})
+
+        if path == '/api/admin/set_password':
+            if not self.verify_admin_token(auth_user):
+                return self.send_json(403, {'ok': False, 'error': 'Доступ запрещён'})
+            try:
+                t_uid = int(payload.get('user_id'))
+            except (TypeError, ValueError):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректный user_id'})
+            new_pw = str(payload.get('password') or '').strip()
+            if len(new_pw) < 4:
+                return self.send_json(400, {'ok': False, 'error': 'Пароль минимум 4 символа'})
+            if t_uid not in db.registered_users():
+                return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
+            db.update_user_password(t_uid, new_pw)
+            return self.send_json(200, {'ok': True})
+
+        if path == '/api/admin/toggle_creator':
+            if not self.verify_admin_token(auth_user):
+                return self.send_json(403, {'ok': False, 'error': 'Доступ запрещён'})
+            try:
+                t_uid = int(payload.get('user_id'))
+            except (TypeError, ValueError):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректный user_id'})
+            u_rec = db.registered_users().get(t_uid)
+            if not u_rec:
+                return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
+            uname_low = u_rec['username'].lower()
+            if uname_low in CREATOR_USERNAMES:
+                CREATOR_USERNAMES.discard(uname_low)
+            else:
+                CREATOR_USERNAMES.add(uname_low)
+            tst = db.load_user_state(t_uid, merge_defaults, DEFAULT_STATE)
+            tst['user']['is_creator'] = uname_low in CREATOR_USERNAMES
+            db.save_user_state(t_uid, tst)
+            return self.send_json(200, {'ok': True, 'is_creator': tst['user']['is_creator']})
 
         return self.send_json(404, {'ok': False, 'error': 'Unknown endpoint'})
 
