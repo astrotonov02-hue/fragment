@@ -376,9 +376,13 @@
           (state.owned_gifts || []).forEach(function (g) {
             items.push('<div class="tk-nft-item" onclick="location.href=\'/my/assets\'"><div style="border-radius:10px;padding:6px;background:' + esc(g.backdrop_bg || '#10161f') + ';"><img src="' + esc(g.thumb || '/img/fragment_icon.svg') + '"></div><div style="font-weight:700;font-size:12px;margin-top:6px;">' + esc(g.title) + '</div><div style="font-size:11px;color:#8994a3;">' + esc(g.backdrop || 'Gift NFT') + '</div></div>');
           });
-          (state.owned_numbers || []).forEach(function (n) {
+          var curLoginNum = state.phone && state.phone.current ? state.phone.current.replace(/\D/g, '') : '';
+          (state.owned_numbers || []).forEach(function (n, nIdx) {
+            var nDigits = String(n.number || '').replace(/\D/g, '');
+            var isAct = curLoginNum && curLoginNum === nDigits;
+            var badge = isAct ? 'Активный для входа' : (state.owned_numbers.length > 1 ? 'Хранится в Tonkeeper' : 'Анонимный номер');
             items.push('<a class="tk-nft-item" href="/my/assets"><img src="/img/case-reward-number.png" alt=""><strong>' +
-              esc(n.number) + '</strong><div class="tk-chart-label">Анонимный номер</div></a>');
+              esc(n.number) + '</strong><div class="tk-chart-label" style="color:' + (isAct ? '#4ce59b' : '#8da2b8') + ';">' + badge + '</div></a>');
           });
           (state.owned_usernames || []).forEach(function (un) {
             items.push('<a class="tk-nft-item" href="/my/assets"><img src="/img/case-reward-username.png" alt=""><strong>' +

@@ -395,6 +395,7 @@
   <script>
     (function () {
       var currentTab = 'gifts';
+      var tabPages = { gifts: 1, numbers: 1, usernames: 1 };
       var appState = null;
       var pathMatch = location.pathname.match(/^\/(?:u|user)\/(@?[a-zA-Z0-9_]{1,32})\/?$/);
       var targetProfileUser = pathMatch ? pathMatch[1] : null;
@@ -737,20 +738,22 @@
       });
 
       function listForSale(bucket, idx, label) {
-        window.LocalFragmentPrompt({
+        window.LocalFragmentForm({
           title: 'Выставить на маркет',
           subtitle: label,
-          label: 'Цена продажи',
-          value: '1000',
-          type: 'number',
-          step: '0.01',
-          suffix: 'TON',
-          okText: 'Выставить'
-        }).then(function (p) {
-          if (!p || !(parseFloat(p) > 0)) return;
+          okText: 'Выставить',
+          fields: [
+            { id: 'currency', label: 'Валюта продажи', value: 'ton', options: [
+              { value: 'ton', label: 'TON' },
+              { value: 'stars', label: 'Звёзды (★)' }
+            ]},
+            { id: 'price', label: 'Цена продажи', value: '1000', type: 'number', step: '0.01' }
+          ]
+        }).then(function (vals) {
+          if (!vals || !(parseFloat(vals.price) > 0)) return;
           fetch('/api/list_item', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ bucket: bucket, index: idx, price: parseFloat(p) })
+            body: JSON.stringify({ bucket: bucket, index: idx, price: parseFloat(vals.price), currency: vals.currency || 'ton' })
           }).then(function (r) { return r.json(); }).then(function (res) {
             if (res.ok) { appState = res.state; render(); showToast('Выставлено на продажу!'); }
             else showToast(res.error || 'Ошибка');
@@ -948,9 +951,27 @@
         document.getElementById('cnt-usernames').textContent = unames.length ? '(' + unames.length + ')' : '';
         document.getElementById('cnt-listings').textContent = listings.length ? '(' + listings.length + ')' : '';
 
+        function pagerHtml(tabKey, total, perPage) {
+          var pages = Math.max(1, Math.ceil(total / perPage));
+          if (tabPages[tabKey] > pages) tabPages[tabKey] = pages;
+          if (pages <= 1) return '';
+          var curP = tabPages[tabKey];
+          return '<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;">' +
+            '<button type="button" class="ios-sell-btn js-page" data-tab="' + tabKey + '" data-p="' + Math.max(1, curP - 1) + '"' + (curP <= 1 ? ' disabled' : '') + '>‹ Назад</button>' +
+            '<span style="font-size:12.5px;color:var(--glass-muted);">Стр. ' + curP + ' / ' + pages + '</span>' +
+            '<button type="button" class="ios-sell-btn js-page" data-tab="' + tabKey + '" data-p="' + Math.min(pages, curP + 1) + '"' + (curP >= pages ? ' disabled' : '') + '>Вперёд ›</button>' +
+          '</div>';
+        }
+        function hideBtnHtml(key, label) {
+          if (isPublicView) return '';
+          var isHidden = !!st[key];
+          return '<button type="button" class="ios-sell-btn js-toggle-hide" data-key="' + key + '" style="background:' + (isHidden ? 'rgba(255,149,0,0.22);color:#ffb340;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (isHidden ? ('Скрыто с профиля ✓') : ('Скрыть ' + label)) + '</button>';
+        }
+
         var box = document.getElementById('tab-content');
         if (currentTab === 'gifts') {
-          var heading = '<div class="gift-profile-head"><h2>Подарки</h2><a class="ios-sell-btn" href="/gift-shop">Купить подарок</a></div>';
+          var heading = '<div class="gift-profile-head"><h2>Подарки</h2><div style="display:flex;gap:6px;flex-wrap:wrap;">' + hideBtnHtml('hide_gifts', 'подарки') + '<a class="ios-sell-btn" href="/gift-shop">Купить подарок</a></div></div>';
+          if (isPublicView && u.hide_gifts) { box.innerHTML = '<div class="ios-empty">Пользователь скрыл свои подарки</div>'; return; }
           if (!giftCount) { box.innerHTML = heading + '<div class="ios-empty">Здесь появятся купленные подарки и призы из <a href="/cases">кейсов</a>.</div>'; return; }
           var ordinary = regularGifts.length ? '<h3 class="gift-profile-section">Обычные</h3><div class="ios-gifts-grid">' +
             regularGifts.map(function (gift) {
@@ -958,7 +979,11 @@
                 '<strong>' + esc(gift.title) + '</strong><button type="button" class="ios-sell-btn js-upgrade-regular" data-id="' +
                 esc(gift.id) + '">Улучшить за ' + esc(starsText(gift.upgrade_stars)) + '</button></div>';
             }).join('') + '</div>' : '';
-          var collectibles = gifts.length ? '<h3 class="gift-profile-section">Коллекционные</h3><div class="ios-gifts-grid">' + gifts.map(function (g, idx) {
+          var gPage = tabPages.gifts || 1;
+          var gStart = (gPage - 1) * 6;
+          var gSlice = gifts.slice(gStart, gStart + 6);
+          var collectibles = gifts.length ? '<h3 class="gift-profile-section">Коллекционные (' + gifts.length + ')</h3><div class="ios-gifts-grid">' + gSlice.map(function (g, locIdx) {
+            var idx = gStart + locIdx;
             var bg = g.backdrop_bg || 'radial-gradient(circle,#262c36,#0b0d11)';
             var details = [g.model, g.backdrop, g.symbol].filter(Boolean).join(' · ');
             return '<div class="ios-gift-card">' +
@@ -970,33 +995,41 @@
                 Number(g.collection_floor).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' TON</div>') +
               (isPublicView ? '' : '<div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">' +
                 '<button type="button" class="ios-sell-btn js-wear-gift" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (u.premium_gift && u.premium_gift.title === g.title ? 'rgba(52,211,134,0.22);color:#4ce59b;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (u.premium_gift && u.premium_gift.title === g.title ? 'В статусе ✓' : 'В статус') + '</button>' +
-                '<button type="button" class="ios-sell-btn js-pin-gift" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (g.pinned ? 'rgba(10,132,255,0.22);color:#54b2ff;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (g.pinned ? 'На фоне ✓' : 'На фон') + '</button>' +
+                '<button type="button" class="ios-sell-btn js-pin-gift" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (g.pinned ? 'rgba(10,132,255,0.22);color:#54b2ff;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (g.pinned ? 'Закреплён ✓' : 'Закрепить') + '</button>' +
                 '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_gifts" data-idx="' + idx + '" data-lbl="' + esc(g.title) + '" style="flex:1;margin-top:0;">Продать</button>' +
               '</div>') +
             '</div>';
-          }).join('') + '</div>' : '';
+          }).join('') + '</div>' + pagerHtml('gifts', gifts.length, 6) : '';
           box.innerHTML = heading + ordinary + collectibles;
         } else if (currentTab === 'numbers') {
-          if (!nums.length) { box.innerHTML = '<div class="ios-empty">Пока нет анонимных номеров</div>'; return; }
-          box.innerHTML = '<div class="ios-group" style="margin:0;">' + nums.map(function (n, idx) {
+          if (isPublicView && u.hide_numbers) { box.innerHTML = '<div class="ios-empty">Пользователь скрыл свои номера</div>'; return; }
+          var nHead = '<div class="gift-profile-head"><h2>Номера +888 (' + nums.length + ')</h2>' + hideBtnHtml('hide_numbers', 'номера') + '</div>';
+          if (!nums.length) { box.innerHTML = nHead + '<div class="ios-empty">Пока нет анонимных номеров</div>'; return; }
+          var nPage = tabPages.numbers || 1, nStart = (nPage - 1) * 8;
+          box.innerHTML = nHead + '<div class="ios-group" style="margin:0;">' + nums.slice(nStart, nStart + 8).map(function (n, locIdx) {
+            var idx = nStart + locIdx;
             return '<div class="ios-list-item">' +
-              '<div><div style="font-weight:600;color:#fff;font-size:15px;">' + esc(n.number) + '</div><div style="font-size:12px;color:#8e8e93;">' + esc(n.price) + ' TON · ' + esc(n.source) + '</div></div>' +
-              (isPublicView ? '' : '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_numbers" data-idx="' + idx + '" data-lbl="' + esc(n.number) + '">Продать</button>') +
+              '<div><div style="font-weight:600;color:#fff;font-size:15px;">' + (n.pinned ? '📌 ' : '') + esc(n.number) + '</div><div style="font-size:12px;color:#8e8e93;">' + esc(n.price) + ' TON · ' + esc(n.source) + '</div></div>' +
+              (isPublicView ? '' : '<div style="display:flex;gap:6px;"><button type="button" class="ios-sell-btn js-pin-asset" data-bucket="owned_numbers" data-idx="' + idx + '">' + (n.pinned ? 'Открепить' : 'Закрепить') + '</button><button type="button" class="ios-sell-btn js-sell" data-bucket="owned_numbers" data-idx="' + idx + '" data-lbl="' + esc(n.number) + '">Продать</button></div>') +
             '</div>';
-          }).join('') + '</div>';
+          }).join('') + '</div>' + pagerHtml('numbers', nums.length, 8);
         } else if (currentTab === 'usernames') {
-          if (!unames.length) { box.innerHTML = '<div class="ios-empty">Пока нет коллекционных юзернеймов</div>'; return; }
-          box.innerHTML = '<div class="ios-group" style="margin:0;">' + unames.map(function (item, idx) {
+          if (isPublicView && u.hide_usernames) { box.innerHTML = '<div class="ios-empty">Пользователь скрыл свои юзернеймы</div>'; return; }
+          var uHead = '<div class="gift-profile-head"><h2>Юзернеймы (' + unames.length + ')</h2>' + hideBtnHtml('hide_usernames', 'юзернеймы') + '</div>';
+          if (!unames.length) { box.innerHTML = uHead + '<div class="ios-empty">Пока нет коллекционных юзернеймов</div>'; return; }
+          var uPage = tabPages.usernames || 1, uStart = (uPage - 1) * 8;
+          box.innerHTML = uHead + '<div class="ios-group" style="margin:0;">' + unames.slice(uStart, uStart + 8).map(function (item, locIdx) {
+            var idx = uStart + locIdx;
             return '<div class="ios-list-item">' +
-              '<div><div style="font-weight:600;color:#fff;font-size:15px;">' + esc(item.name) + '</div><div style="font-size:12px;color:#0a84ff;">' + esc(item.address) + ' · ' + esc(item.source) + '</div></div>' +
-              (isPublicView ? '' : '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_usernames" data-idx="' + idx + '" data-lbl="' + esc(item.name) + '">Продать</button>') +
+              '<div><div style="font-weight:600;color:#fff;font-size:15px;">' + (item.pinned ? '📌 ' : '') + esc(item.name) + '</div><div style="font-size:12px;color:#0a84ff;">' + esc(item.address) + ' · ' + esc(item.source) + '</div></div>' +
+              (isPublicView ? '' : '<div style="display:flex;gap:6px;"><button type="button" class="ios-sell-btn js-pin-asset" data-bucket="owned_usernames" data-idx="' + idx + '">' + (item.pinned ? 'Открепить' : 'Закрепить') + '</button><button type="button" class="ios-sell-btn js-sell" data-bucket="owned_usernames" data-idx="' + idx + '" data-lbl="' + esc(item.name) + '">Продать</button></div>') +
             '</div>';
-          }).join('') + '</div>';
+          }).join('') + '</div>' + pagerHtml('usernames', unames.length, 8);
         } else if (currentTab === 'listings') {
           if (!listings.length) { box.innerHTML = '<div class="ios-empty">Вы ничего не выставили на продажу</div>'; return; }
           box.innerHTML = '<div class="ios-group" style="margin:0;">' + listings.map(function (l) {
             return '<div class="ios-list-item">' +
-              '<div><div style="font-weight:600;color:#fff;">' + esc(l.title) + '</div><div style="font-size:12px;color:#4cd964;">На продаже за ' + esc(l.price) + ' TON</div></div>' +
+              '<div><div style="font-weight:600;color:#fff;">' + esc(l.title) + '</div><div style="font-size:12px;color:#4cd964;">На продаже за ' + esc(l.price) + ' ' + (l.currency === 'stars' ? '★' : 'TON') + '</div></div>' +
               '<button type="button" class="ios-sell-btn js-delist" data-id="' + esc(l.id) + '">Снять</button>' +
             '</div>';
           }).join('') + '</div>';
@@ -1028,6 +1061,34 @@
       }
 
       document.getElementById('tab-content').addEventListener('click', function (e) {
+        var pgBtn = e.target.closest('.js-page');
+        if (pgBtn) {
+          tabPages[pgBtn.getAttribute('data-tab')] = parseInt(pgBtn.getAttribute('data-p'), 10) || 1;
+          render();
+          return;
+        }
+        var paBtn = e.target.closest('.js-pin-asset');
+        if (paBtn) {
+          fetch('/api/pin_asset', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bucket: paBtn.getAttribute('data-bucket'), index: Number(paBtn.getAttribute('data-idx')) })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res.ok) { appState = res.state; render(); showToast(res.pinned ? 'Закреплено!' : 'Откреплено'); }
+          });
+          return;
+        }
+        var hdBtn = e.target.closest('.js-toggle-hide');
+        if (hdBtn) {
+          var hk = hdBtn.getAttribute('data-key');
+          var pl = {}; pl[hk] = !(appState.settings && appState.settings[hk]);
+          fetch('/api/settings', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(pl)
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res.ok) { appState = res.state; render(); showToast(pl[hk] ? 'Скрыто с публичного профиля' : 'Снова видно в профиле'); }
+          });
+          return;
+        }
         var upgradeButton = e.target.closest('.js-upgrade-regular');
         if (upgradeButton) {
           var gift = (appState.regular_gifts || []).find(function (entry) { return entry.id === upgradeButton.dataset.id; });

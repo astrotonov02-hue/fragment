@@ -234,7 +234,7 @@
                 <button type="button" class="case-qty-btn" data-qty="5">5×</button>
                 <button type="button" class="case-qty-btn" data-qty="10">10×</button>
                 <button type="button" class="case-qty-btn" data-qty="15">15×</button>
-                <button type="button" class="case-qty-btn" data-qty="220">220×</button>
+                <button type="button" class="case-qty-btn" data-qty="20">20×</button>
               </div>
               <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
                 <button type="button" class="btn btn-primary case-details-confirm" id="case-details-confirm">Открыть кейс</button>
@@ -511,6 +511,36 @@
         sellButton.textContent = picked.length ? 'Продать ' + picked.length + ' за ' + tonAmount(total) + ' TON' : 'Продать выбранное';
       }
       multiGrid.addEventListener('change', updateSale);
+      multiGrid.addEventListener('click', function (e) {
+        var sb = e.target.closest('.js-one-sell');
+        if (sb) {
+          var idx = parseInt(sb.getAttribute('data-idx'), 10);
+          var item = resultItems[idx];
+          if (!item || selling) return;
+          sb.disabled = true;
+          fetch('/api/cases/sell', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: [{ kind: item.kind, title: item.title, price: item.price }] })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res && res.ok) {
+              window.LocalFragmentRefreshHeader && window.LocalFragmentRefreshHeader(res.state);
+              var card = sb.closest('.case-multi-card');
+              if (card) { card.style.opacity = '0.55'; card.querySelector('div:last-child').innerHTML = '<span style="color:#4ce59b;font-size:11px;font-weight:700;">Продано ✓</span>'; }
+              resultItems[idx] = { kind: 'ton', title: item.title, price: 0 };
+              updateSale();
+            } else { sb.disabled = false; }
+          }).catch(function () { sb.disabled = false; });
+          return;
+        }
+        var kb = e.target.closest('.js-one-keep');
+        if (kb) {
+          var idx2 = parseInt(kb.getAttribute('data-idx'), 10);
+          var card2 = kb.closest('.case-multi-card');
+          if (card2) card2.querySelector('div:last-child').innerHTML = '<span style="color:#6ec0ff;font-size:11px;font-weight:700;">В профиле ✓</span>';
+          if (resultItems[idx2]) resultItems[idx2] = { kind: 'ton', title: resultItems[idx2].title, price: 0 };
+          updateSale();
+        }
+      });
       selectAll.addEventListener('click', function () {
         var boxes = Array.from(multiGrid.querySelectorAll('input:not(:disabled)'));
         var checked = !boxes.every(function (input) { return input.checked; });
@@ -703,7 +733,10 @@
                   '<div class="case-multi-art" style="background:' + escapeHtml(d.backdrop_bg || 'linear-gradient(135deg,#248bda,#1a2026)') + ';">' + ico + '</div>' +
                   '<div style="font-size:11.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">' + escapeHtml(d.title) + '</div>' +
                   '<div style="font-size:10.5px;color:#6ec0ff;">' + escapeHtml(d.rarity) + ' · ' + tonAmount(d.price) + ' TON</div>' +
-                  (d.kind === 'ton' ? '' : '<label style="margin:4px 0;"><input type="checkbox" value="' + index + '"> Продать</label>') +
+                  (d.kind === 'ton' ? '' : '<div style="display:flex;gap:5px;width:100%;margin-top:6px;">' +
+                    '<button type="button" class="btn btn-primary btn-xs js-one-sell" data-idx="' + index + '" style="flex:1;padding:4px 6px;font-size:11px;border-radius:7px;">Продать</button>' +
+                    '<button type="button" class="btn btn-default btn-xs js-one-keep" data-idx="' + index + '" style="flex:1;padding:4px 6px;font-size:11px;border-radius:7px;">Оставить</button>' +
+                  '</div>') +
                 '</div>';
               }).join('');
             } else {
@@ -714,7 +747,7 @@
           }
 
           var strip = document.getElementById('case-strip');
-          var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches || skipCheck.checked;
+          var reduceMotion = !!skipCheck.checked;
           dropBanner.style.display = 'none';
           multiGrid.style.display = 'none';
           if (reduceMotion) {

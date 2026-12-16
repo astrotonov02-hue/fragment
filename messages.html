@@ -875,6 +875,8 @@
       var dataCache = null;
       var replyToText = null;
       var searchQ = '';
+      var allUsersCache = null;
+      var usersFetching = false;
       var msgFilterQ = '';
 
       var AVA_PALETTES = [
@@ -1286,8 +1288,16 @@
 
       function render() {
         if (!dataCache) return;
-        document.getElementById('rail-me-btn').textContent = myUser.replace(/^@/, '').slice(0, 2).toUpperCase();
-        document.getElementById('tg-account-name').textContent = myUser;
+        var meP = dataCache.me_profile || {};
+        var railBtn = document.getElementById('rail-me-btn');
+        if (meP.avatar_image) {
+          railBtn.innerHTML = '<img src="' + esc(meP.avatar_image) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">';
+        } else if (meP.avatar_emoji) {
+          railBtn.innerHTML = renderAppleEmojis(meP.avatar_emoji);
+        } else {
+          railBtn.textContent = (meP.name || myUser).replace(/^@/, '').slice(0, 2).toUpperCase();
+        }
+        document.getElementById('tg-account-name').innerHTML = esc(meP.name || myUser) + (meP.is_creator ? BOT_VERIFIED_SVG : '') + premBadgeHtml(meP);
 
         var allChats = dataCache.chats || [];
         var cur = allChats.find(function (c) { return c.id === activeChatId; }) || allChats[0];
@@ -1301,8 +1311,37 @@
         });
 
         var chatList = document.getElementById('chat-list');
+        var globalUsersHtml = '';
+        if (searchQ) {
+          if (!allUsersCache && !usersFetching) {
+            usersFetching = true;
+            fetch('/api/users').then(function (r) { return r.json(); }).then(function (res) {
+              usersFetching = false;
+              if (res && res.ok) { allUsersCache = res.users || []; render(); }
+            }).catch(function () { usersFetching = false; });
+          }
+          var qClean = searchQ.replace(/^@/, '');
+          var matchedUsers = (allUsersCache || []).filter(function (u) {
+            var uh = (u.username || '').toLowerCase();
+            if (uh === myUser.toLowerCase()) return false;
+            return uh.indexOf(qClean) !== -1 || (u.name || '').toLowerCase().indexOf(qClean) !== -1;
+          });
+          if (matchedUsers.length) {
+            globalUsersHtml = '<div style="padding:8px 12px 4px;font-size:11px;font-weight:700;color:var(--tg-muted);letter-spacing:0.04em;">ПОЛЬЗОВАТЕЛИ</div>' +
+              matchedUsers.map(function (u) {
+                var uAv = u.avatar_image
+                  ? '<img src="' + esc(u.avatar_image) + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">'
+                  : (u.avatar_emoji ? renderAppleEmojis(u.avatar_emoji) : esc((u.name || u.username).replace(/^@/, '').slice(0, 2).toUpperCase()));
+                return '<button type="button" class="tg-chat-row js-open-user-dm" data-u="' + esc(u.username) + '">' +
+                  '<span class="tg-ava" style="background:' + avaGradient(u.name || u.username) + ';">' + uAv + '</span>' +
+                  '<span class="tg-chat-meta"><span class="tg-chat-top"><span class="tg-chat-name"><span>' + esc(u.name || u.username) + '</span></span></span>' +
+                  '<span class="tg-chat-prev" style="color:#54b2ff;">' + esc(u.username) + '</span></span>' +
+                '</button>';
+              }).join('');
+          }
+        }
         var focusedRow = chatList.contains(document.activeElement) ? document.activeElement.dataset.id : null;
-        chatList.innerHTML = chats.map(function (c) {
+        chatList.innerHTML = (chats.map(function (c) {
           var msgs = c.messages || [];
           var last = msgs.length ? msgs[msgs.length - 1] : null;
           var title = chatDisplayTitle(c);
@@ -1329,7 +1368,7 @@
               '<span style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span class="tg-chat-prev" style="flex:1;">' + prevHtml + '</span>' + (unreadCnt ? '<span style="background:#2b82d9;color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;flex-shrink:0;">' + unreadCnt + '</span>' : '') + '</span>' +
             '</span>' +
           '</button>';
-        }).join('') || '<div class="tg-chat-list-empty">' + (searchQ ? 'Чаты не найдены' : 'В этой папке пока нет чатов') + '</div>';
+        }).join('') + globalUsersHtml) || '<div class="tg-chat-list-empty">' + (searchQ ? 'Чаты не найдены' : 'В этой папке пока нет чатов') + '</div>';
         if (focusedRow) chatList.querySelector('[data-id="' + CSS.escape(focusedRow) + '"]')?.focus({ preventScroll: true });
 
         if (!cur) return;
@@ -1663,6 +1702,23 @@
       mobileChats.addEventListener('change', syncChatPanels);
 
       document.getElementById('chat-list').addEventListener('click', function (e) {
+        var uRow = e.target.closest('.js-open-user-dm');
+        if (uRow) {
+          var targetU = uRow.getAttribute('data-u');
+          fetch('/api/messenger', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'open_dm', target: targetU })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res && res.ok && res.chat_id) {
+              searchQ = ''; document.getElementById('chat-search').value = '';
+              activeChatId = res.chat_id;
+              chatApp.classList.add('chat-open');
+              syncChatPanels();
+              poll();
+            }
+          });
+          return;
+        }
         var row = e.target.closest('.tg-chat-row');
         if (!row) return;
         var changed = activeChatId !== row.dataset.id;

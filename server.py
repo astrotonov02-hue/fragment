@@ -1589,9 +1589,12 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'show_floating_gifts': tset.get('show_floating_gifts', True),
                     'tracks': tu.get('tracks', []),
                     'active_track': tu.get('active_track', 0),
-                    'owned_gifts': tst.get('owned_gifts', []),
-                    'owned_numbers': tst.get('owned_numbers', []),
-                    'owned_usernames': tst.get('owned_usernames', []),
+                    'owned_gifts': [] if (not (me_id and me_id == rec['id']) and tset.get('hide_gifts')) else tst.get('owned_gifts', []),
+                    'owned_numbers': [] if (not (me_id and me_id == rec['id']) and tset.get('hide_numbers')) else tst.get('owned_numbers', []),
+                    'owned_usernames': [] if (not (me_id and me_id == rec['id']) and tset.get('hide_usernames')) else tst.get('owned_usernames', []),
+                    'hide_gifts': bool(tset.get('hide_gifts')),
+                    'hide_numbers': bool(tset.get('hide_numbers')),
+                    'hide_usernames': bool(tset.get('hide_usernames')),
                     'wallet': tu.get('wallet', ''),
                     'is_creator': rec['username'].lower() in CREATOR_USERNAMES,
                     'likes_count': len(likes),
@@ -1644,9 +1647,23 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     c_copy = dict(c)
                     c_copy['typing'] = typing_users
                     visible_chats.append(c_copy)
+            su = state.get('user', {})
+            sset = state.get('settings', {})
+            me_profile = {
+                'username': su.get('username', me),
+                'name': su.get('name', me.lstrip('@')),
+                'avatar_image': su.get('avatar_image', ''),
+                'avatar_emoji': su.get('avatar_emoji', ''),
+                'premium_months': su.get('premium_months', 0),
+                'premium_emoji': su.get('premium_emoji', ''),
+                'premium_gift': su.get('premium_gift'),
+                'show_premium_badge': sset.get('show_premium_badge', True),
+                'is_creator': bool(su.get('is_creator')),
+            }
             return self.send_json(200, {
                 'ok': True,
                 'me': me,
+                'me_profile': me_profile,
                 'accounts': state.get('accounts', []),
                 'chats': visible_chats,
             })
@@ -1979,20 +1996,25 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             if ask_price <= 0:
                 return self.send_json(400, {'ok': False, 'error': 'Укажите цену > 0'})
 
+            currency = 'stars' if str(payload.get('currency') or '').lower() == 'stars' else 'ton'
+            if currency == 'stars':
+                ask_price = max(1, int(round(ask_price)))
             item = state[bucket].pop(idx)
             kind = 'username' if bucket == 'owned_usernames' else ('number' if bucket == 'owned_numbers' else 'gift')
             title = item.get('name') or item.get('number') or item.get('title')
+            cur_lbl = '★' if currency == 'stars' else 'TON'
             state['listings'].insert(0, {
                 'id': f'{kind}-{uuid.uuid4().hex}',
                 'kind': kind,
                 'title': title,
                 'price': ask_price,
+                'currency': currency,
                 'item': item,
                 'listed_at': now,
                 'seller': state['user']['username'],
                 'seller_id': auth_user['id'],
             })
-            state['history'].insert(0, {'time': now, 'action': f'Listed {title} for {ask_price:g} TON', 'amount': 'On Sale'})
+            state['history'].insert(0, {'time': now, 'action': f'Listed {title} for {ask_price:g} {cur_lbl}', 'amount': 'On Sale'})
             save_state(state)
             return self.send_json(200, {'ok': True, 'state': state_response(state, auth_user)})
 
@@ -2415,7 +2437,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             for key in ('theme', 'accent'):
                 if key in payload:
                     state['settings'][key] = str(payload[key])
-            for bkey in ('show_floating_gifts', 'show_premium_badge'):
+            for bkey in ('show_floating_gifts', 'show_premium_badge', 'hide_gifts', 'hide_numbers', 'hide_usernames'):
                 if bkey in payload:
                     state['settings'][bkey] = bool(payload[bkey])
             has_prem = int(state['user'].get('premium_months', 0) or 0) > 0
@@ -2489,6 +2511,25 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 state['user']['profile_bg'] = g['backdrop_bg']
             save_state(state)
             return self.send_json(200, {'ok': True, 'wearing': True, 'state': state_response(state, auth_user)})
+
+        if path == '/api/pin_asset':
+            bucket = payload.get('bucket')
+            if bucket not in ('owned_gifts', 'owned_numbers', 'owned_usernames'):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректный тип'})
+            try:
+                idx = int(payload.get('index'))
+            except (TypeError, ValueError):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректный индекс'})
+            lst = state.get(bucket, [])
+            if idx < 0 or idx >= len(lst):
+                return self.send_json(404, {'ok': False, 'error': 'Предмет не найден'})
+            item = lst[idx]
+            new_pin = not bool(item.get('pinned'))
+            item['pinned'] = new_pin
+            if new_pin:
+                lst.insert(0, lst.pop(idx))
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'pinned': new_pin, 'state': state_response(state, auth_user)})
 
         if path == '/api/pin_gift':
             idx = int(payload.get('index', -1))
@@ -3287,20 +3328,34 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 if seller_id == auth_user['id']:
                     return self.send_json(400, {'ok': False, 'error': 'Нельзя купить собственный лот'})
                 price = float(lst.get('price', 0) or 0)
-                if state['user']['ton_balance'] < price:
-                    return self.send_json(400, {'ok': False, 'error': 'Недостаточно TON или неверная сумма'})
+                currency = lst.get('currency', 'ton')
+                if currency == 'stars':
+                    if state['user'].get('stars_balance', 0) < price:
+                        return self.send_json(400, {'ok': False, 'error': 'Недостаточно Stars (★) на балансе'})
+                else:
+                    if state['user']['ton_balance'] < price:
+                        return self.send_json(400, {'ok': False, 'error': 'Недостаточно TON или неверная сумма'})
                 seller_state = db.load_user_state(seller_id, merge_defaults, DEFAULT_STATE)
                 s_idx = next((i for i, l in enumerate(seller_state.get('listings', [])) if l.get('id') == lid), -1)
                 if s_idx < 0:
                     return self.send_json(404, {'ok': False, 'error': 'Лот не найден или уже продан'})
                 seller_state['listings'].pop(s_idx)
-                seller_state['user']['ton_balance'] = round(seller_state['user']['ton_balance'] + price, 4)
-                seller_state['history'].insert(0, {
-                    'time': now,
-                    'action': f'P2P Sale: {lst.get("title")} -> {state["user"]["username"]}',
-                    'amount': f'+{price:g} TON',
-                })
-                state['user']['ton_balance'] = round(state['user']['ton_balance'] - price, 4)
+                if currency == 'stars':
+                    seller_state['user']['stars_balance'] = int(seller_state['user'].get('stars_balance', 0) + price)
+                    seller_state['history'].insert(0, {
+                        'time': now,
+                        'action': f'P2P Sale: {lst.get("title")} -> {state["user"]["username"]}',
+                        'amount': f'+{price:g} ★',
+                    })
+                    state['user']['stars_balance'] = int(state['user'].get('stars_balance', 0) - price)
+                else:
+                    seller_state['user']['ton_balance'] = round(seller_state['user']['ton_balance'] + price, 4)
+                    seller_state['history'].insert(0, {
+                        'time': now,
+                        'action': f'P2P Sale: {lst.get("title")} -> {state["user"]["username"]}',
+                        'amount': f'+{price:g} TON',
+                    })
+                    state['user']['ton_balance'] = round(state['user']['ton_balance'] - price, 4)
                 kind = lst.get('kind')
                 item = copy.deepcopy(lst.get('item', {}))
                 item['source'] = 'P2P Market'

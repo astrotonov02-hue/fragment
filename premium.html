@@ -139,7 +139,7 @@
             <div class="tm-main-premium-option-head">Telegram Premium</div>
             <div class="tm-main-premium-option-text short">Use your cryptowallet to acquire Telegram Premium subscription for yourself or your friends.</div>
             <div class="tm-main-premium-option-button">
-              <a href="/premium/gift" class="btn btn-primary btn-block">Buy Premium for a User</a>
+              <button type="button" id="btn-prem-gift" class="btn btn-primary btn-block">Buy Premium for a User</button>
             </div>
           </div>
           <div class="tm-main-premium-option">
@@ -147,7 +147,7 @@
             <div class="tm-main-premium-option-head">Premium Giveaways</div>
             <div class="tm-main-premium-option-text short">Boost your Telegram channel by gifting Telegram Premium to your subscribers.</div>
             <div class="tm-main-premium-option-button">
-              <a href="/premium/giveaway" class="btn btn-primary btn-block">Prepay for a Giveaway</a>
+              <button type="button" id="btn-prem-giveaway" class="btn btn-primary btn-block">Prepay for a Giveaway</button>
             </div>
           </div>
         </div>
@@ -170,6 +170,43 @@
 <script src="/js/auction.js?117"></script>
 <script src="/js/tgsticker.js?32"></script>
 <script src="/js/local-clone.js"></script>
+<script>
+  (function () {
+    function openPremBuy(title, sub) {
+      window.LocalFragmentForm && window.LocalFragmentForm({
+        title: title,
+        subtitle: sub,
+        okText: 'Оплатить',
+        fields: [
+          { id: 'months', label: 'Срок подписки', value: '12', options: [
+            { value: '3', label: '3 месяца — 12 TON' },
+            { value: '6', label: '6 месяцев — 20 TON' },
+            { value: '12', label: '12 месяцев — 32 TON' }
+          ]}
+        ]
+      }).then(function (vals) {
+        if (!vals) return;
+        var m = parseInt(vals.months || '12', 10);
+        var cost = m === 3 ? 12 : (m === 6 ? 20 : 32);
+        fetch('/api/buy', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'premium', months: m, price: cost, title: 'Telegram Premium ' + m + ' мес.' })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (res && res.ok) {
+            window.LocalFragmentRefreshHeader && window.LocalFragmentRefreshHeader(res.state);
+            window.LocalFragmentToast && window.LocalFragmentToast('Telegram Premium (' + m + ' мес.) активирован!');
+          } else {
+            window.LocalFragmentToast && window.LocalFragmentToast((res && res.error) || 'Ошибка покупки');
+          }
+        });
+      });
+    }
+    var b1 = document.getElementById('btn-prem-gift');
+    var b2 = document.getElementById('btn-prem-giveaway');
+    if (b1) b1.addEventListener('click', function () { openPremBuy('Купить Telegram Premium', 'Подписка активируется на вашем аккаунте'); });
+    if (b2) b2.addEventListener('click', function () { openPremBuy('Розыгрыш Telegram Premium', 'Предоплата подписки Telegram Premium'); });
+  })();
+</script>
 </body>
 </html>
 <!-- page generated in 3.86ms -->
