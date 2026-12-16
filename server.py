@@ -26,6 +26,34 @@ ADMIN_ACCESS_CODE = 'hhj9AGDS9HJ=IFJ'
 ADMIN_TOKENS = {}
 CRASH_ROUNDS = {}
 MINES_GAMES = {}
+COW_GAMES = {}
+COMMUNITY_CHAT_ID = 'community_chat'
+
+
+def ensure_community_chat():
+    chat = db.get_shared_chat(COMMUNITY_CHAT_ID)
+    if not chat:
+        chat = {
+            'id': COMMUNITY_CHAT_ID,
+            'type': 'group',
+            'title': 'Fragment Community',
+            'verified': True,
+            'admins': ['@clouder', '@owner'],
+            'muted': [],
+            'members': [],
+            'member_ids': [],
+            'avatar': 'FC',
+            'status': 'Официальный чат',
+            'messages': [{
+                'id': 'community_welcome',
+                'from': '@owner',
+                'from_name': 'Fragment Official',
+                'text': 'Добро пожаловать в общий чат Fragment! Админы: @clouder и @owner.',
+                'time': '12:00',
+            }],
+        }
+        db.save_shared_chat(chat)
+    return chat
 
 
 def mines_multiplier(total, mines, picked):
@@ -251,6 +279,7 @@ ROUTE_MAP = {
     '/settings': 'settings.html',
     '/crash': 'crash.html',
     '/mines': 'mines.html',
+    '/cow': 'cow.html',
     '/messages': 'messages.html',
     '/chat': 'messages.html',
     '/cases': 'cases.html',
@@ -413,6 +442,13 @@ def chat_view(chat, uid, users):
 
 
 def merged_chats(state, uid):
+    comm = ensure_community_chat()
+    users = db.registered_users()
+    all_uids = list(users.keys())
+    if set(comm.get('member_ids', [])) != set(all_uids):
+        comm['member_ids'] = all_uids
+        comm['members'] = [u['username'] for u in users.values()]
+        db.save_shared_chat(comm)
     users = db.registered_users()
     shared = [chat_view(c, uid, users) for c in db.shared_chats_for(uid)]
     shared_ids = {c['id'] for c in shared}
@@ -1114,6 +1150,39 @@ def render_lot_page(lot, path):
     return render_shell(title, active_tab, main_html)
 
 
+def _grant_cow_reward(state, game, rew, now):
+    bt = game['bet_type']
+    if bt == 'stars':
+        amt = int(rew['amount'])
+        state['user']['stars_balance'] = int(state['user'].get('stars_balance', 0)) + amt
+        state['history'].insert(0, {'time': now, 'action': 'Cow Road Win', 'amount': f'+{amt} ★'})
+        return f'{amt} ★'
+    if bt == 'nft':
+        sl = rew['slug']
+        gid = random.randint(1, 9999)
+        title = f'{slug_to_title(sl)} #{gid}'
+        model = random.choice(GIFT_MODELS)
+        backdrop = random.choice(GIFT_BACKDROPS)
+        state['owned_gifts'].insert(0, {
+            'slug': sl, 'title': title, 'model': model, 'backdrop': backdrop,
+            'backdrop_bg': BACKDROP_STYLES[backdrop], 'price': GIFT_FLOORS[sl],
+            'thumb': f'/file/gifts/{sl}/thumb.webp', 'acquired_at': now, 'source': 'Cow Road',
+        })
+        state['history'].insert(0, {'time': now, 'action': f'Cow Road NFT: {title}', 'amount': 'NFT'})
+        return title
+    coin = game['coin']
+    amt = float(rew['amount'])
+    if coin == 'TON':
+        state['user']['ton_balance'] = round(state['user']['ton_balance'] + amt, 4)
+    elif coin == 'USDT':
+        state['user']['usdt_balance'] = round(state['user']['usdt_balance'] + amt, 4)
+    else:
+        cb = state.setdefault('crypto_balances', {})
+        cb[coin] = round(cb.get(coin, 0) + amt, 6)
+    state['history'].insert(0, {'time': now, 'action': 'Cow Road Win', 'amount': f'+{amt:g} {coin}'})
+    return f'{amt:g} {coin}'
+
+
 class FragmentHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -1225,6 +1294,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'premium_months': uu.get('premium_months', 0),
                     'premium_lifetime': bool(uu.get('premium_lifetime') or int(uu.get('premium_months') or 0) >= 9999),
                     'is_creator': bool(uu.get('is_creator')),
+                    'banned': bool(uu.get('banned')),
                     'gifts_count': len(ust.get('owned_gifts', [])),
                     'numbers_count': len(ust.get('owned_numbers', [])),
                     'usernames_count': len(ust.get('owned_usernames', [])),
@@ -1462,6 +1532,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(401, {'ok': False, 'error': hint})
             user_obj, token = auth_res
             st = db.load_user_state(user_obj['id'], merge_defaults, DEFAULT_STATE)
+            if st.get('user', {}).get('banned'):
+                return self.send_json(403, {'ok': False, 'error': 'Аккаунт заблокирован администратором'})
             return self.send_json(200, {'ok': True, 'user': user_obj, 'state': state_response(st, user_obj)}, [
                 ('Set-Cookie', f'frag_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000')
             ])
@@ -1476,6 +1548,9 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         auth_user = self.get_auth_user()
         if not auth_user:
             return self.send_json(401, {'ok': False, 'error': 'Сначала войдите или зарегистрируйтесь'})
+        chk_st = db.load_user_state(auth_user['id'], merge_defaults, DEFAULT_STATE)
+        if chk_st.get('user', {}).get('banned'):
+            return self.send_json(403, {'ok': False, 'error': 'Ваш аккаунт заблокирован администратором'})
         REQUEST_CTX.user_id = auth_user['id']
         try:
             with STATE_LOCK:
@@ -1772,6 +1847,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     text = '📷 Фото'
                 shared = db.get_shared_chat(chat_id)
                 if shared and auth_user['id'] in shared.get('member_ids', []):
+                    if state['user']['username'].lower() in [m.lower() for m in shared.get('muted', [])]:
+                        return self.send_json(403, {'ok': False, 'error': 'Вы заглушены в этом чате'})
                     msg = {
                         'id': 'm_' + uuid.uuid4().hex,
                         'from_user_id': auth_user['id'],
@@ -1951,6 +2028,27 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                         save_state(state)
                         return self.send_json(200, {'ok': True, 'message': msg})
                 return self.send_json(404, {'ok': False, 'error': 'Chat not found'})
+
+            if action == 'mute_user':
+                if state['user']['username'].lower() not in CREATOR_USERNAMES:
+                    return self.send_json(403, {'ok': False, 'error': 'Только админы чата могут мутить'})
+                chat_id = payload.get('chat_id') or COMMUNITY_CHAT_ID
+                target_u = '@' + str(payload.get('username') or '').strip().lstrip('@').lower()
+                if target_u in CREATOR_USERNAMES:
+                    return self.send_json(400, {'ok': False, 'error': 'Нельзя замутить администратора'})
+                shared = db.get_shared_chat(chat_id)
+                if not shared:
+                    return self.send_json(404, {'ok': False, 'error': 'Чат не найден'})
+                muted_list = [m.lower() for m in shared.get('muted', [])]
+                if target_u in muted_list:
+                    muted_list = [m for m in muted_list if m != target_u]
+                    is_muted = False
+                else:
+                    muted_list.append(target_u)
+                    is_muted = True
+                shared['muted'] = muted_list
+                db.save_shared_chat(shared)
+                return self.send_json(200, {'ok': True, 'muted': is_muted})
 
             if action == 'clear_chat':
                 chat_id = payload.get('chat_id')
@@ -3107,6 +3205,133 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             tst['user']['is_creator'] = uname_low in CREATOR_USERNAMES
             db.save_user_state(t_uid, tst)
             return self.send_json(200, {'ok': True, 'is_creator': tst['user']['is_creator']})
+
+        if path == '/api/admin/ban':
+            if not self.verify_admin_token(auth_user):
+                return self.send_json(403, {'ok': False, 'error': 'Доступ запрещён'})
+            t_uid = int(payload.get('user_id') or 0)
+            u_rec = db.registered_users().get(t_uid)
+            if not u_rec:
+                return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
+            if u_rec['username'].lower() == ADMIN_OWNER_USERNAME:
+                return self.send_json(400, {'ok': False, 'error': 'Нельзя забанить @owner'})
+            tst = db.load_user_state(t_uid, merge_defaults, DEFAULT_STATE)
+            tst['user']['banned'] = not bool(tst['user'].get('banned'))
+            db.save_user_state(t_uid, tst)
+            return self.send_json(200, {'ok': True, 'banned': tst['user']['banned']})
+
+        if path == '/api/admin/reset':
+            if not self.verify_admin_token(auth_user):
+                return self.send_json(403, {'ok': False, 'error': 'Доступ запрещён'})
+            t_uid = int(payload.get('user_id') or 0)
+            if t_uid not in db.registered_users():
+                return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
+            tst = db.load_user_state(t_uid, merge_defaults, DEFAULT_STATE)
+            tst['user']['ton_balance'] = 1.0
+            tst['user']['usdt_balance'] = 0.0
+            tst['user']['stars_balance'] = 0
+            tst['crypto_balances'] = {}
+            tst['owned_gifts'] = []
+            tst['owned_numbers'] = []
+            tst['owned_usernames'] = []
+            tst['regular_gifts'] = []
+            tst['listings'] = []
+            tst['history'].insert(0, {'time': now, 'action': 'Account reset by @owner', 'amount': '0 TON'})
+            db.save_user_state(t_uid, tst)
+            return self.send_json(200, {'ok': True})
+
+        if path == '/api/cow/start':
+            bet_type = payload.get('bet_type', 'crypto')
+            mults = [1.25, 1.65, 2.25, 3.20, 5.00, 9.00]
+            lane_rewards = []
+            if bet_type == 'stars':
+                amt = int(payload.get('amount') or 0)
+                if amt < 10:
+                    return self.send_json(400, {'ok': False, 'error': 'Minimum stake: 10 Stars'})
+                if state['user'].get('stars_balance', 0) < amt:
+                    return self.send_json(400, {'ok': False, 'error': 'Insufficient Stars'})
+                state['user']['stars_balance'] -= amt
+                lane_rewards = [{'label': f'{int(round(amt * m))} ★', 'amount': int(round(amt * m))} for m in mults]
+                game = {'bet_type': 'stars', 'amount': amt, 'lane': 0, 'lane_rewards': lane_rewards}
+            elif bet_type == 'nft':
+                gifts = state.get('owned_gifts', [])
+                try:
+                    g_idx = int(payload.get('gift_idx'))
+                except (TypeError, ValueError):
+                    return self.send_json(400, {'ok': False, 'error': 'Select an NFT gift'})
+                if g_idx < 0 or g_idx >= len(gifts):
+                    return self.send_json(400, {'ok': False, 'error': 'NFT gift not found'})
+                bet_gift = gifts.pop(g_idx)
+                base_p = float(bet_gift.get('price') or 10)
+                sorted_slugs = sorted(GIFT_FLOORS.items(), key=lambda kv: kv[1])
+                for m in mults:
+                    target_p = base_p * m
+                    chosen = min(sorted_slugs, key=lambda kv: abs(kv[1] - target_p))
+                    sl, fl = chosen
+                    lane_rewards.append({
+                        'slug': sl,
+                        'title': slug_to_title(sl),
+                        'thumb': f'/file/gifts/{sl}/thumb.webp',
+                        'price': fl,
+                        'label': slug_to_title(sl),
+                    })
+                game = {'bet_type': 'nft', 'bet_gift': bet_gift, 'lane': 0, 'lane_rewards': lane_rewards}
+            else:
+                coin = str(payload.get('coin') or 'TON').upper()
+                amt = parse_amount(payload.get('amount') or 0, decimals=4)
+                if amt <= 0:
+                    return self.send_json(400, {'ok': False, 'error': 'Stake must be > 0'})
+                if coin == 'TON':
+                    if state['user']['ton_balance'] < amt:
+                        return self.send_json(400, {'ok': False, 'error': 'Insufficient TON'})
+                    state['user']['ton_balance'] = round(state['user']['ton_balance'] - amt, 4)
+                elif coin == 'USDT':
+                    if state['user']['usdt_balance'] < amt:
+                        return self.send_json(400, {'ok': False, 'error': 'Insufficient USDT'})
+                    state['user']['usdt_balance'] = round(state['user']['usdt_balance'] - amt, 4)
+                else:
+                    cb = state.setdefault('crypto_balances', {})
+                    if cb.get(coin, 0) < amt:
+                        return self.send_json(400, {'ok': False, 'error': f'Insufficient {coin}'})
+                    cb[coin] = round(cb[coin] - amt, 6)
+                lane_rewards = [{'label': f'{round(amt * m, 4):g} {coin}', 'amount': round(amt * m, 4)} for m in mults]
+                game = {'bet_type': 'crypto', 'coin': coin, 'amount': amt, 'lane': 0, 'lane_rewards': lane_rewards}
+            COW_GAMES[auth_user['id']] = game
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'lane_rewards': lane_rewards, 'state': state_response(state, auth_user)})
+
+        if path == '/api/cow/step':
+            game = COW_GAMES.get(auth_user['id'])
+            if not game:
+                return self.send_json(400, {'ok': False, 'error': 'Start a game first'})
+            next_lane = game['lane'] + 1
+            hit_probs = [0.16, 0.20, 0.24, 0.28, 0.32, 0.36]
+            prob = hit_probs[min(next_lane - 1, len(hit_probs) - 1)]
+            if random.random() < prob:
+                COW_GAMES.pop(auth_user['id'], None)
+                state['history'].insert(0, {'time': now, 'action': f'Cow Road 💥 Lane {next_lane}', 'amount': 'Lost'})
+                save_state(state)
+                return self.send_json(200, {'ok': True, 'hit': True, 'lane': next_lane, 'state': state_response(state, auth_user)})
+            game['lane'] = next_lane
+            mults = [1.25, 1.65, 2.25, 3.20, 5.00, 9.00]
+            cur_mult = mults[next_lane - 1]
+            rew = game['lane_rewards'][next_lane - 1]
+            if next_lane >= 6:
+                COW_GAMES.pop(auth_user['id'], None)
+                label = _grant_cow_reward(state, game, rew, now)
+                save_state(state)
+                return self.send_json(200, {'ok': True, 'hit': False, 'finished': True, 'lane': next_lane, 'mult': cur_mult, 'reward_label': label, 'state': state_response(state, auth_user)})
+            return self.send_json(200, {'ok': True, 'hit': False, 'finished': False, 'lane': next_lane, 'mult': cur_mult, 'reward_label': rew['label']})
+
+        if path == '/api/cow/cashout':
+            game = COW_GAMES.get(auth_user['id'])
+            if not game or game['lane'] < 1:
+                return self.send_json(400, {'ok': False, 'error': 'Cross at least 1 lane first'})
+            COW_GAMES.pop(auth_user['id'], None)
+            rew = game['lane_rewards'][game['lane'] - 1]
+            label = _grant_cow_reward(state, game, rew, now)
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'reward_label': label, 'state': state_response(state, auth_user)})
 
         return self.send_json(404, {'ok': False, 'error': 'Unknown endpoint'})
 

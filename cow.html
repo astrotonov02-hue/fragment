@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cow Road — Fragment</title>
+  <link href="/css/font-roboto.css?1" rel="stylesheet">
+  <link href="/css/bootstrap.min.css?3" rel="stylesheet">
+  <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
+  <link href="/css/auction.css?114" rel="stylesheet">
+  <style>
+    body { background: #0f151f; color: #eef4fc; }
+    .cw-wrap { max-width: 1120px; margin: 22px auto 64px; padding: 0 16px; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 18px; }
+    @media (max-width: 860px) { .cw-wrap { grid-template-columns: 1fr; } }
+    .cw-card {
+      background: #182230; border: 1px solid rgba(170,205,255,0.14);
+      border-radius: 20px; padding: 18px; box-shadow: 0 14px 36px rgba(0,0,0,0.34);
+    }
+    .cw-title { font-size: 20px; font-weight: 800; margin: 0 0 4px; }
+    .cw-sub { font-size: 13px; color: #8da2b8; margin-bottom: 12px; }
+    .cw-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .cw-tab {
+      background: #202c3d; border: 1px solid rgba(255,255,255,0.08); border-radius: 9px;
+      color: #cfe0f2; padding: 8px 4px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .cw-tab.active { background: #248bda; border-color: #54b2ff; color: #fff; }
+    .cw-inp, .cw-sel {
+      width: 100%; background: #101722; border: 1px solid rgba(170,205,255,0.2);
+      border-radius: 10px; color: #fff; padding: 10px 12px; font-size: 14px; font-weight: 700; outline: none; margin-bottom: 10px;
+    }
+    .cw-btn {
+      width: 100%; border: 0; border-radius: 12px; padding: 12px; font-size: 14.5px; font-weight: 800; cursor: pointer;
+    }
+    .cw-btn.go { background: linear-gradient(135deg, #248bda, #4ba8f5); color: #fff; }
+    .cw-btn.cash { background: linear-gradient(135deg, #1ea965, #34d386); color: #092014; margin-top: 8px; }
+    .cw-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .cw-road-box {
+      position: relative; border-radius: 18px; overflow: hidden;
+      background: #141b26; border: 1px solid rgba(170,205,255,0.14);
+    }
+    .cw-lanes-hud {
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 10px;
+      background: #101722; border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .cw-lane-pill {
+      background: #1a2433; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+      padding: 6px 4px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .cw-lane-pill.done { border-color: #34d386; background: rgba(52,211,134,0.15); }
+    .cw-lane-pill.cur { border-color: #54b2ff; background: rgba(84,178,255,0.18); }
+    .cw-lane-pill img { width: 32px; height: 32px; object-fit: contain; }
+    .cw-lane-mult { font-size: 12px; font-weight: 800; color: #58c4ff; }
+    .cw-lane-name { font-size: 10px; color: #cfe0f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    #cw-canvas { width: 100%; height: 330px; display: block; }
+  </style>
+</head>
+<body class="emoji_image">
+  <div id="aj_content">
+    <header class="tm-header with-tabs">
+      <div class="tm-header-logo"><a href="/" class="tm-logo"><i class="tm-logo-icon"></i><i class="tm-logo-text"></i></a></div>
+      <div class="tm-header-body">
+        <div class="tm-header-tabs-wrap">
+          <div class="tm-header-tabs tm-x-scrollable">
+            <a href="/" class="tm-header-tab">Usernames</a>
+            <a href="/numbers" class="tm-header-tab">Numbers</a>
+            <a href="/gifts" class="tm-header-tab">Gifts</a>
+            <a href="/cases" class="tm-header-tab">Cases</a>
+            <a href="/upgrade" class="tm-header-tab">Upgrader</a>
+            <a href="/crash" class="tm-header-tab">Crash</a>
+            <a href="/mines" class="tm-header-tab">Mines</a>
+            <a href="/cow" class="tm-header-tab active">Cow Road</a>
+          </div>
+        </div>
+      </div>
+      <div class="tm-header-actions tm-header-actions-wide"></div>
+    </header>
+
+    <main class="cw-wrap">
+      <section class="cw-card">
+        <h1 class="cw-title">Cow Road</h1>
+        <div class="cw-sub" id="cw-bal-info">Balance: 0 TON</div>
+
+        <div class="cw-tabs" id="cw-tabs">
+          <button type="button" class="cw-tab active" data-type="crypto">Crypto</button>
+          <button type="button" class="cw-tab" data-type="stars">Stars</button>
+          <button type="button" class="cw-tab" data-type="nft">NFT Gifts</button>
+        </div>
+
+        <div id="cw-crypto-box">
+          <select id="cw-coin" class="cw-sel">
+            <option value="TON">TON</option>
+            <option value="USDT">USDT</option>
+            <option value="BTC">BTC</option>
+            <option value="ETH">ETH</option>
+          </select>
+          <input type="number" id="cw-amt" class="cw-inp" value="5" min="0.01" step="any" placeholder="Stake amount">
+        </div>
+
+        <div id="cw-stars-box" style="display:none;">
+          <input type="number" id="cw-stars-amt" class="cw-inp" value="100" min="10" step="1" placeholder="Stars amount">
+        </div>
+
+        <div id="cw-nft-box" style="display:none;">
+          <select id="cw-nft-sel" class="cw-sel"></select>
+        </div>
+
+        <button type="button" id="cw-start" class="cw-btn go">Start Crossing</button>
+        <button type="button" id="cw-cash" class="cw-btn cash" style="display:none;">Cash Out</button>
+        <div id="cw-msg" style="margin-top:10px;font-size:13px;color:#9eb5cc;min-height:20px;"></div>
+      </section>
+
+      <section class="cw-card">
+        <div class="cw-road-box">
+          <div class="cw-lanes-hud" id="cw-lanes-hud"></div>
+          <canvas id="cw-canvas"></canvas>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/local-clone.js"></script>
+  <script>
+    (function () {
+      var MULTIS = [1.25, 1.65, 2.25, 3.20, 5.00, 9.00];
+      var betType = 'crypto';
+      var appSt = null;
+      var active = false;
+      var curLane = 0;
+      var hitLane = -1;
+      var laneRewards = [];
+      var busy = false;
+
+      var canvas = document.getElementById('cw-canvas');
+      var ctx = canvas.getContext('2d');
+      var cars = Array.from({ length: 6 }, function (_, lane) {
+        return [
+          { x: Math.random(), speed: (0.16 + lane * 0.035) * (lane % 2 === 0 ? 1 : -1), color: ['#ff5e7d', '#54b2ff', '#ffce75', '#9b72ff', '#34d386', '#ff8c42'][lane] },
+          { x: (Math.random() + 0.5) % 1, speed: (0.16 + lane * 0.035) * (lane % 2 === 0 ? 1 : -1), color: '#e2ecff' }
+        ];
+      });
+      var lastFrameTs = performance.now();
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function syncState(st) {
+        appSt = st;
+        if (!st || !st.user) return;
+        var u = st.user;
+        var cb = st.crypto_balances || {};
+        document.getElementById('cw-bal-info').textContent =
+          'TON: ' + Number(u.ton_balance || 0).toFixed(2) +
+          ' · USDT: ' + Number(u.usdt_balance || 0).toFixed(2) +
+          ' · Stars: ' + Number(u.stars_balance || 0) +
+          (cb.BTC ? ' · BTC: ' + cb.BTC : '');
+        var nftSel = document.getElementById('cw-nft-sel');
+        var gifts = st.owned_gifts || [];
+        nftSel.innerHTML = gifts.length
+          ? gifts.map(function (g, i) { return '<option value="' + i + '">' + esc(g.title) + ' (' + (g.price || 0) + ' TON)</option>'; }).join('')
+          : '<option value="">No NFT gifts in inventory</option>';
+      }
+      fetch('/api/state').then(function (r) { return r.json(); }).then(syncState);
+
+      function renderLanesHud() {
+        var html = MULTIS.map(function (m, idx) {
+          var laneNum = idx + 1;
+          var cls = 'cw-lane-pill' + (curLane >= laneNum ? ' done' : (active && curLane + 1 === laneNum ? ' cur' : ''));
+          var r = laneRewards[idx];
+          if (r && r.thumb) {
+            return '<div class="' + cls + '">' +
+              '<img src="' + esc(r.thumb) + '" alt="">' +
+              '<div class="cw-lane-name">' + esc(r.title) + '</div>' +
+              '<div class="cw-lane-mult">' + m.toFixed(2) + 'x</div>' +
+            '</div>';
+          }
+          var amtTxt = r && r.label ? r.label : (m.toFixed(2) + 'x');
+          return '<div class="' + cls + '">' +
+            '<div class="cw-lane-mult">' + m.toFixed(2) + 'x</div>' +
+            '<div class="cw-lane-name">' + esc(amtTxt) + '</div>' +
+          '</div>';
+        }).join('');
+        document.getElementById('cw-lanes-hud').innerHTML = html;
+      }
+      renderLanesHud();
+
+      document.getElementById('cw-tabs').addEventListener('click', function (e) {
+        var b = e.target.closest('.cw-tab');
+        if (!b || active) return;
+        betType = b.getAttribute('data-type');
+        document.querySelectorAll('.cw-tab').forEach(function (x) { x.classList.toggle('active', x === b); });
+        document.getElementById('cw-crypto-box').style.display = betType === 'crypto' ? 'block' : 'none';
+        document.getElementById('cw-stars-box').style.display = betType === 'stars' ? 'block' : 'none';
+        document.getElementById('cw-nft-box').style.display = betType === 'nft' ? 'block' : 'none';
+      });
+
+      function drawRoad(ts) {
+        var dt = Math.min(0.05, (ts - lastFrameTs) / 1000);
+        lastFrameTs = ts;
+        var w = canvas.width = canvas.clientWidth;
+        var h = canvas.height = canvas.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        var cols = 8; // start grass + 6 road lanes + finish grass
+        var laneW = w / cols;
+        // Start & finish grass
+        ctx.fillStyle = '#1b3a2b';
+        ctx.fillRect(0, 0, laneW, h);
+        ctx.fillRect(w - laneW, 0, laneW, h);
+
+        // 6 road lanes
+        for (var i = 0; i < 6; i++) {
+          var lx = (i + 1) * laneW;
+          ctx.fillStyle = i % 2 === 0 ? '#1e2633' : '#222b3a';
+          ctx.fillRect(lx, 0, laneW, h);
+          ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+          ctx.setLineDash([10, 10]);
+          ctx.beginPath();
+          ctx.moveTo(lx, 0); ctx.lineTo(lx, h);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Cars driving on lane i
+          cars[i].forEach(function (car) {
+            car.x += car.speed * dt;
+            if (car.x > 1.2) car.x = -0.2;
+            if (car.x < -0.2) car.x = 1.2;
+            var cy = car.x * h;
+            if (active && hitLane === -1 && (i + 1) === curLane) {
+              // Cow already passed safely: keep car away from cow center
+              if (Math.abs(cy - h / 2) < 42) cy = cy < h / 2 ? h / 2 - 48 : h / 2 + 48;
+            }
+            var cx = lx + laneW / 2 - 14;
+            ctx.fillStyle = car.color;
+            ctx.beginPath();
+            ctx.roundRect(cx, cy - 20, 28, 40, 6);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(15,21,31,0.75)';
+            ctx.fillRect(cx + 4, cy - 12, 20, 10);
+          });
+        }
+
+        // Draw Cow at curLane
+        var cowX = curLane * laneW + laneW / 2;
+        var cowY = h / 2;
+        ctx.font = '32px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hitLane >= 0 ? '💥' : '🐮', cowX, cowY);
+        requestAnimationFrame(drawRoad);
+      }
+      requestAnimationFrame(drawRoad);
+
+      var startBtn = document.getElementById('cw-start');
+      var cashBtn = document.getElementById('cw-cash');
+      var msgEl = document.getElementById('cw-msg');
+
+      startBtn.addEventListener('click', function () {
+        if (busy) return;
+        if (active) {
+          // Hop next lane
+          busy = true;
+          fetch('/api/cow/step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+            .then(function (r) { return r.json(); }).then(function (res) {
+              busy = false;
+              if (!res || !res.ok) { msgEl.textContent = (res && res.error) || 'Error'; return; }
+              if (res.state) { syncState(res.state); window.LocalFragmentRefreshHeader?.(res.state); }
+              if (res.hit) {
+                hitLane = res.lane;
+                curLane = res.lane;
+                active = false;
+                startBtn.textContent = 'Start Crossing';
+                cashBtn.style.display = 'none';
+                msgEl.textContent = 'Car hit the cow on lane ' + res.lane + '!';
+                renderLanesHud();
+              } else {
+                curLane = res.lane;
+                if (res.finished) {
+                  active = false;
+                  startBtn.textContent = 'Start Crossing';
+                  cashBtn.style.display = 'none';
+                  msgEl.textContent = 'Finished all 6 lanes! Won: ' + res.reward_label;
+                } else {
+                  startBtn.textContent = 'Hop to Lane ' + (curLane + 1);
+                  cashBtn.style.display = 'block';
+                  cashBtn.textContent = 'Cash Out (' + res.reward_label + ')';
+                  msgEl.textContent = 'Safe on lane ' + curLane + ' (' + res.mult + 'x)';
+                }
+                renderLanesHud();
+              }
+            }).catch(function () { busy = false; });
+          return;
+        }
+
+        // Start new game
+        var payload = { bet_type: betType };
+        if (betType === 'crypto') {
+          payload.coin = document.getElementById('cw-coin').value;
+          payload.amount = parseFloat(document.getElementById('cw-amt').value || '0');
+        } else if (betType === 'stars') {
+          payload.amount = parseInt(document.getElementById('cw-stars-amt').value || '0', 10);
+        } else {
+          payload.gift_idx = parseInt(document.getElementById('cw-nft-sel').value || '-1', 10);
+        }
+        busy = true;
+        msgEl.textContent = '';
+        fetch('/api/cow/start', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          busy = false;
+          if (!res || !res.ok) { msgEl.textContent = (res && res.error) || 'Failed to start'; return; }
+          if (res.state) { syncState(res.state); window.LocalFragmentRefreshHeader?.(res.state); }
+          active = true;
+          curLane = 0;
+          hitLane = -1;
+          laneRewards = res.lane_rewards || [];
+          startBtn.textContent = 'Hop to Lane 1';
+          cashBtn.style.display = 'none';
+          msgEl.textContent = 'Cross the road without getting hit!';
+          renderLanesHud();
+        }).catch(function () { busy = false; });
+      });
+
+      cashBtn.addEventListener('click', function () {
+        if (!active || curLane < 1 || busy) return;
+        busy = true;
+        fetch('/api/cow/cashout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+          .then(function (r) { return r.json(); }).then(function (res) {
+            busy = false;
+            if (!res || !res.ok) { msgEl.textContent = (res && res.error) || 'Error'; return; }
+            active = false;
+            if (res.state) { syncState(res.state); window.LocalFragmentRefreshHeader?.(res.state); }
+            startBtn.textContent = 'Start Crossing';
+            cashBtn.style.display = 'none';
+            msgEl.textContent = 'Cashed out: ' + res.reward_label + '!';
+            renderLanesHud();
+          }).catch(function () { busy = false; });
+      });
+    })();
+  </script>
+</body>
+</html>

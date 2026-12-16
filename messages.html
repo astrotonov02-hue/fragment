@@ -1071,7 +1071,7 @@
         body.innerHTML =
           '<div class="tg-drawer-hero"' + (p?.profile_bg ? ' style="--tg-peer-bg:' + esc(p.profile_bg) + ';"' : '') + '>' +
             '<div class="tg-ava" style="background:' + avaGradient(title) + ';">' + peerAvatarHtml(p, avaTxt, title) + '</div>' +
-            '<div class="tg-drawer-identity"><div class="tg-drawer-name">' + esc(displayName) + (cur.type === 'bot' ? BOT_VERIFIED_SVG : '') + premBadgeHtml(p) + '</div>' + creatorBadgeHtml(p) +
+            '<div class="tg-drawer-identity"><div class="tg-drawer-name">' + esc(displayName) + ((cur.type === 'bot' || cur.verified) ? BOT_VERIFIED_SVG : '') + premBadgeHtml(p) + '</div>' + creatorBadgeHtml(p) +
               (handle && handle !== displayName ? '<span class="tg-drawer-handle">' + esc(handle) + '</span>' : '') +
               '<span class="tg-drawer-presence">' + esc(sub) + '</span></div>' +
             (p ? '<button type="button" id="dr-like-prof" class="tg-drawer-like" aria-label="Сердечко профиля" aria-pressed="' +
@@ -1158,7 +1158,7 @@
             '<span class="tg-chat-meta">' +
               '<span class="tg-chat-top">' +
                 '<span class="tg-chat-name"><span>' + esc(title) + '</span>' +
-                  (c.type === 'bot' ? BOT_VERIFIED_SVG + '<span class="tg-bot-badge">бот</span>' : '') + '</span>' +
+                  ((c.type === 'bot' || c.verified) ? BOT_VERIFIED_SVG : '') + (c.type === 'bot' ? '<span class="tg-bot-badge">бот</span>' : '') + '</span>' +
                 '<span class="tg-chat-time">' + (isLastOut ? '<span class="tg-checks" aria-label="Отправлено">✓</span>' : '') + esc(last ? last.time : '') + '</span>' +
               '</span>' +
               '<span style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span class="tg-chat-prev" style="flex:1;">' + prevHtml + '</span>' + (unreadCnt ? '<span style="background:#2b82d9;color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;flex-shrink:0;">' + unreadCnt + '</span>' : '') + '</span>' +
@@ -1175,7 +1175,7 @@
         var paneAva = document.getElementById('pane-ava');
         paneAva.style.background = avaGradient(curTitle);
         paneAva.innerHTML = peerAvatarHtml(curPeer, curAvaTxt, curTitle);
-        document.getElementById('pane-title').innerHTML = esc(curPeer && curPeer.name ? curPeer.name : curTitle) + (cur.type === 'bot' ? BOT_VERIFIED_SVG : '') + premBadgeHtml(curPeer);
+        document.getElementById('pane-title').innerHTML = esc(curPeer && curPeer.name ? curPeer.name : curTitle) + ((cur.type === 'bot' || cur.verified) ? BOT_VERIFIED_SVG : '') + premBadgeHtml(curPeer);
         var isCurTyping = cur.typing && cur.typing.length > 0;
         var subEl = document.getElementById('pane-sub');
         if (isCurTyping) {
@@ -1344,6 +1344,7 @@
                 '<button type="button" class="js-reply" data-txt="' + esc((m.from_name || m.from) + ': ' + m.text) + '">Ответить</button>' +
                 (isMe && m.type !== 'ton_transfer' && m.type !== 'gift_card' && m.type !== 'asset_card' && !m.image ? '<button type="button" class="js-edit" data-mid="' + esc(m.id) + '" data-txt="' + esc(m.text) + '">Изм.</button>' : '') +
                 (isMe ? '<button type="button" class="js-del" data-mid="' + esc(m.id) + '">Удал.</button>' : '') +
+                (cur.id === 'community_chat' && ['@clouder', '@owner'].indexOf(myUser.toLowerCase()) !== -1 && !isMe ? '<button type="button" class="js-mute" data-u="' + esc(m.from) + '">Мут</button>' : '') +
               '</div>' +
               (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender">' + esc(m.from_name || m.from) + '</div>' : '') +
               (m.reply_to ? '<div class="tg-msg-reply">' + renderAppleEmojis(m.reply_to) + '</div>' : '') +
@@ -1594,6 +1595,17 @@
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'react', me: myUser, chat_id: activeChatId, msg_id: rx.getAttribute('data-mid'), emoji: rx.getAttribute('data-em') || '❤️' })
           }).then(poll);
+          return;
+        }
+        var mt = e.target.closest('.js-mute');
+        if (mt) {
+          fetch('/api/messenger', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'mute_user', chat_id: activeChatId, username: mt.getAttribute('data-u') })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res && res.ok) notify(res.muted ? ('🔇 ' + mt.getAttribute('data-u') + ' замучен') : ('🔊 ' + mt.getAttribute('data-u') + ' размучен'));
+            else notify((res && res.error) || 'Ошибка');
+          });
           return;
         }
         var rep = e.target.closest('.js-reply');

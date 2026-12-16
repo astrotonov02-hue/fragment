@@ -133,7 +133,7 @@
         document.getElementById('adm-users-body').innerHTML = list.map(function (u) {
           return '<tr>' +
             '<td>' + u.id + '</td>' +
-            '<td><div><b>' + esc(u.name) + '</b> ' + (u.is_creator ? '<span class="adm-pill">✓ Создатель</span>' : '') + '</div>' +
+            '<td><div><b>' + esc(u.name) + '</b> ' + (u.is_creator ? '<span class="adm-pill">✓ Создатель</span>' : '') + (u.banned ? ' <span class="adm-pill" style="background:rgba(255,90,90,0.2);color:#ff8a8a;">BANNED</span>' : '') + '</div>' +
               '<a href="/u/' + esc(u.username.replace(/^@/, '')) + '" style="color:#54b2ff;font-size:12px;">' + esc(u.username) + '</a></td>' +
             '<td style="font-family:Consolas,monospace;font-size:12px;">' + esc(u.phone) + '</td>' +
             '<td><b>' + Number(u.ton_balance || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + '</b> TON · ' +
@@ -145,6 +145,8 @@
               '<button type="button" class="adm-btn js-grant" data-id="' + u.id + '" data-u="' + esc(u.username) + '">Выдать</button>' +
               '<button type="button" class="adm-btn sec js-pw" data-id="' + u.id + '" data-u="' + esc(u.username) + '">Пароль</button>' +
               '<button type="button" class="adm-btn sec js-cr" data-id="' + u.id + '">Создатель</button>' +
+              '<button type="button" class="adm-btn sec js-ban" data-id="' + u.id + '" style="color:#ff9a9a;">' + (u.banned ? 'Разбан' : 'Бан') + '</button>' +
+              '<button type="button" class="adm-btn sec js-rst" data-id="' + u.id + '" data-u="' + esc(u.username) + '" style="color:#ffce75;">Обнулить</button>' +
             '</div></td>' +
           '</tr>';
         }).join('');
@@ -235,6 +237,36 @@
             body: JSON.stringify({ user_id: parseInt(cb.getAttribute('data-id'), 10) })
           }).then(function (r) { return r.json(); }).then(function (res) {
             if (res && res.ok) loadOverview();
+          });
+        }
+        var bb = e.target.closest('.js-ban');
+        if (bb) {
+          fetch('/api/admin/ban', {
+            method: 'POST', headers: headers(),
+            body: JSON.stringify({ user_id: parseInt(bb.getAttribute('data-id'), 10) })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res && res.ok) { window.LocalFragmentToast && window.LocalFragmentToast(res.banned ? 'Забанен' : 'Разбанен'); loadOverview(); }
+            else window.LocalFragmentToast && window.LocalFragmentToast((res && res.error) || 'Ошибка');
+          });
+          return;
+        }
+        var rb = e.target.closest('.js-rst');
+        if (rb) {
+          var rUid = parseInt(rb.getAttribute('data-id'), 10);
+          var rU = rb.getAttribute('data-u');
+          window.LocalFragmentConfirm && window.LocalFragmentConfirm({
+            title: 'Обнулить аккаунт ' + rU + '?',
+            subtitle: 'Балансы и активы будут сброшены.',
+            okText: 'Обнулить'
+          }).then(function (ok) {
+            if (!ok) return;
+            fetch('/api/admin/reset', {
+              method: 'POST', headers: headers(),
+              body: JSON.stringify({ user_id: rUid })
+            }).then(function (r) { return r.json(); }).then(function (res) {
+              if (res && res.ok) { window.LocalFragmentToast && window.LocalFragmentToast('Аккаунт обнулён'); loadOverview(); }
+              else window.LocalFragmentToast && window.LocalFragmentToast((res && res.error) || 'Ошибка');
+            });
           });
         }
       });
