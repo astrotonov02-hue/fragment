@@ -10,8 +10,10 @@ import re
 import tempfile
 import base64
 import hashlib
+import ipaddress
 import threading
 import time
+import signup_captcha
 
 def full_wallet_addr(seed):
     digest = hashlib.sha256(str(seed).encode('utf-8')).digest()
@@ -1337,42 +1339,34 @@ def _grant_cow_reward(state, game, reward, now):
     return reward['label']
 
 
-CAPTCHA_STORE = {}
-
-
-def _make_captcha():
-    import base64
-    now_ts = time.time()
-    for k in [k for k, v in list(CAPTCHA_STORE.items()) if v[1] < now_ts]:
-        CAPTCHA_STORE.pop(k, None)
-    if len(CAPTCHA_STORE) > 500:
-        CAPTCHA_STORE.clear()
-    a = random.randint(2, 19)
-    b = random.randint(2, 15)
-    ans = str(a + b)
-    cid = uuid.uuid4().hex
-    CAPTCHA_STORE[cid] = (ans, now_ts + 300)
-    expr = f'{a} + {b} = ?'
-    lines = []
-    for _ in range(5):
-        x1, y1 = random.randint(0, 160), random.randint(0, 44)
-        x2, y2 = random.randint(0, 160), random.randint(0, 44)
-        lines.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="rgba(90,167,255,0.28)" stroke-width="1.4"/>')
-    chars = []
-    cx = 16
-    for ch in expr:
-        rot = random.randint(-12, 12)
-        cy = random.randint(26, 33)
-        chars.append(f'<text x="{cx}" y="{cy}" transform="rotate({rot} {cx} {cy})" fill="#e8f2ff" font-family="monospace" font-size="20" font-weight="800">{ch}</text>')
-        cx += 14 if ch != ' ' else 8
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="44" viewBox="0 0 160 44"><rect width="160" height="44" rx="8" fill="#101824"/>{"".join(lines)}{"".join(chars)}</svg>'
-    b64 = base64.b64encode(svg.encode('utf-8')).decode('ascii')
-    return cid, 'data:image/svg+xml;base64,' + b64
+TRUSTED_PROXY_IPS = {part.strip() for part in os.getenv('TRUSTED_PROXY_IPS', '').split(',') if part.strip()}
 
 
 class FragmentHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def signup_source(self):
+        source = self.client_address[0]
+        # Walk only through explicitly trusted proxies that append the peer address.
+        if source in TRUSTED_PROXY_IPS:
+            chain = ','.join(self.headers.get_all('X-Forwarded-For', []))
+            for hop in reversed(chain.split(',')):
+                if source not in TRUSTED_PROXY_IPS:
+                    break
+                try:
+                    source = str(ipaddress.ip_address(hop.strip()))
+                except ValueError:
+                    break
+        return source
+
+    def signup_browser(self):
+        cookie = self.headers.get('Cookie', '')
+        match = re.search(r'(?:^|;\s*)frag_signup=([0-9a-f]{32})(?:;|$)', cookie)
+        return match[1] if match else None
+
+    def signup_wait(self, retry, message):
+        return self.send_json(429, {'ok': False, 'error': message}, [('Retry-After', str(retry))])
 
     def verify_admin_token(self, auth_user):
         if not is_admin_owner(auth_user):
@@ -1611,8 +1605,17 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             })
 
         if path == '/api/auth/captcha':
-            cid, img_uri = _make_captcha()
-            return self.send_json(200, {'ok': True, 'captcha_id': cid, 'image': img_uri})
+            retry = signup_captcha.limit('issue', self.signup_source(), 30, 60)
+            if retry:
+                return self.signup_wait(retry, 'Слишком часто обновляете картинку. Подождите немного.')
+            browser = self.signup_browser() or secrets.token_hex(16)
+            challenge = signup_captcha.issue(browser)
+            if challenge is None:
+                return self.signup_wait(60, 'Сейчас много запросов. Попробуйте через минуту.')
+            cid, img_uri = challenge
+            return self.send_json(200, {'ok': True, 'captcha_id': cid, 'image': img_uri}, [
+                ('Set-Cookie', f'frag_signup={browser}; Path=/api/auth; HttpOnly; SameSite=Strict; Max-Age=1800')
+            ])
 
         if path == '/api/profile':
             qs = urllib.parse.parse_qs(parsed.query)
@@ -1718,10 +1721,39 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 'show_premium_badge': sset.get('show_premium_badge', True),
                 'is_creator': bool(su.get('is_creator')),
             }
+            profiles_map = {me.lower(): me_profile}
+            seen_u = {me.lower()}
+            for c_item in visible_chats:
+                for m_item in (c_item.get('messages') or []):
+                    fu = str(m_item.get('from') or '').strip().lower()
+                    if fu.startswith('@') and fu not in seen_u:
+                        seen_u.add(fu)
+                for mb in (c_item.get('members') or []):
+                    mu = str(mb or '').strip().lower()
+                    if mu.startswith('@') and mu not in seen_u:
+                        seen_u.add(mu)
+            for u_rec in db.registered_users().values():
+                un_l = (u_rec.get('username') or '').lower()
+                if un_l in seen_u and un_l != me.lower():
+                    ust = db.load_user_state(u_rec['id'], merge_defaults, DEFAULT_STATE)
+                    uu = ust.get('user', {})
+                    uset = ust.get('settings', {})
+                    profiles_map[un_l] = {
+                        'username': u_rec['username'],
+                        'name': uu.get('name') or u_rec['name'],
+                        'avatar_image': uu.get('avatar_image', ''),
+                        'avatar_emoji': uu.get('avatar_emoji', ''),
+                        'premium_months': uu.get('premium_months', 0),
+                        'premium_emoji': uu.get('premium_emoji', ''),
+                        'premium_gift': uu.get('premium_gift'),
+                        'show_premium_badge': uset.get('show_premium_badge', True),
+                        'is_creator': bool(uu.get('is_creator')) or un_l in CREATOR_USERNAMES,
+                    }
             return self.send_json(200, {
                 'ok': True,
                 'me': me,
                 'me_profile': me_profile,
+                'profiles': profiles_map,
                 'accounts': state.get('accounts', []),
                 'chats': visible_chats,
             })
@@ -1819,11 +1851,16 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(400, {'ok': False, 'error': 'Invalid JSON'})
 
         if path == '/api/auth/register':
-            cap_id = str(payload.get('captcha_id') or '').strip()
-            cap_ans = str(payload.get('captcha_answer') or '').strip()
-            cap_rec = CAPTCHA_STORE.pop(cap_id, None) if cap_id else None
-            if not cap_rec or cap_rec[1] < time.time() or cap_ans != cap_rec[0]:
-                return self.send_json(400, {'ok': False, 'error': 'Неверный ответ капчи'})
+            source = self.signup_source()
+            retry = signup_captcha.limit('attempt', source, 15, 300)
+            if retry:
+                return self.signup_wait(retry, 'Слишком много попыток регистрации. Подождите несколько минут.')
+            cap_id = payload.get('captcha_id')
+            cap_ans = payload.get('captcha_answer')
+            browser = self.signup_browser()
+            if (not browser or not isinstance(cap_id, str) or not re.fullmatch(r'[0-9a-f]{32}', cap_id)
+                    or not signup_captcha.check(browser, cap_id, cap_ans)):
+                return self.send_json(400, {'ok': False, 'error': 'Код неверный или устарел. Введите новый код.'})
             raw_u = str(payload.get('username') or '').strip()
             uname = '@' + raw_u.lstrip('@')
             name = str(payload.get('name') or uname.lstrip('@')).strip() or uname.lstrip('@')
@@ -1836,6 +1873,12 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             if len(pw) < 4:
                 return self.send_json(400, {'ok': False, 'error': 'Пароль минимум 4 символа'})
             with STATE_LOCK:
+                retry = max(
+                    signup_captcha.limit('created-source', source, 5, 900, record=False),
+                    signup_captcha.limit('created-browser', browser, 3, 900, record=False),
+                )
+                if retry:
+                    return self.signup_wait(retry, 'Достигнут лимит новых аккаунтов. Попробуйте позже.')
                 g_state = db.load_state(merge_defaults, DEFAULT_STATE)
                 if is_username_taken(g_state, uname, allow_owned=False):
                     return self.send_json(400, {'ok': False, 'error': f'Юзернейм {uname} уже занят'})
@@ -1850,6 +1893,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 account = db.create_user(uname, name, pw, init_st, phone)
                 if not account:
                     return self.send_json(409, {'ok': False, 'error': 'Этот номер уже привязан к аккаунту'})
+                signup_captcha.limit('created-source', source, 5, 900)
+                signup_captcha.limit('created-browser', browser, 3, 900)
                 user_obj, token = account
                 return self.send_json(200, {'ok': True, 'user': user_obj, 'state': state_response(init_st, user_obj)}, [
                     ('Set-Cookie', f'frag_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000')

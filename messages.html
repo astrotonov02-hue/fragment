@@ -1605,7 +1605,7 @@
                 (isMe ? '<button type="button" class="js-del" data-mid="' + esc(m.id) + '">Удал.</button>' : '') +
                 (cur.id === 'community_chat' && ['@clouder', '@owner'].indexOf(myUser.toLowerCase()) !== -1 && !isMe ? '<button type="button" class="js-mute" data-u="' + esc(m.from) + '">Мут</button>' : '') +
               '</div>' +
-              (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender js-open-sender" data-u="' + esc(m.from || '') + '" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;">' + esc(sDispName) + (sProf && sProf.is_creator ? BOT_VERIFIED_SVG : '') + premBadgeHtml(sProf) + '</div>' : '') +
+              (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender js-open-sender" data-u="' + esc(m.from || '') + '" style="cursor:pointer;display:flex;align-items:center;gap:4px;margin-bottom:3px;">' + esc(sDispName) + (sProf && sProf.is_creator ? BOT_VERIFIED_SVG : '') + premBadgeHtml(sProf) + '</div>' : '') +
               (m.reply_to ? '<div class="tg-msg-reply">' + renderAppleEmojis(m.reply_to) + '</div>' : '') +
               (m.sticker ? '<img class="tg-msg-sticker" src="' + esc(m.sticker) + '" alt="Sticker" loading="lazy">' : '') +
               (m.gif ? '<div class="tg-msg-gif-wrap"><img class="tg-msg-photo js-photo-zoom" src="' + esc(m.gif) + '" alt="GIF" loading="lazy"><span class="tg-msg-gif-badge">GIF</span></div>' : '') +
