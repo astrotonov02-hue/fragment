@@ -294,8 +294,8 @@
         </section>
 
         <div class="ios-music-bar" id="ios-music-player">
-          <input type="file" id="music-file-input" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a" style="display:none !important;">
-          <input type="file" id="music-cover-input" accept="image/jpeg,image/png,image/webp" hidden>
+          <input type="file" id="music-file-input" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.webm" style="display:none !important;position:fixed;left:-9999px;width:0;height:0;opacity:0;" hidden>
+          <input type="file" id="music-cover-input" accept="image/jpeg,image/png,image/webp" style="display:none !important;position:fixed;left:-9999px;width:0;height:0;opacity:0;" hidden>
           <div class="ios-music-top">
             <div class="ios-music-cover" aria-hidden="true">
               <span class="ios-eq-bar"></span><span class="ios-eq-bar"></span><span class="ios-eq-bar"></span><span class="ios-eq-bar"></span>
@@ -674,7 +674,7 @@
         var f = musicFileInp.files && musicFileInp.files[0];
         musicFileInp.value = '';
         if (!f) return;
-        if (!f.size || f.size > 10 * 1024 * 1024) { showToast('Выберите непустой аудиофайл до 10 МБ'); return; }
+        if (!f.size || f.size > 15 * 1024 * 1024) { showToast('Выберите непустой аудиофайл до 15 МБ'); return; }
         selectedMusicFile = f;
         var stEl = document.getElementById('music-file-status');
         var tInp = document.querySelector('.lf-md input[data-fid="title"]');
@@ -729,7 +729,7 @@
         var sub = document.querySelector('.lf-md-sub');
         if (sub) {
           var wrap = document.createElement('div');
-          wrap.innerHTML = '<button type="button" id="music-pick-file-btn" style="margin:8px 0 4px;width:100%;padding:9px;border-radius:10px;border:1px solid rgba(84,178,255,0.45);background:rgba(84,178,255,0.16);color:#8ad0ff;font-weight:700;cursor:pointer;">Выбрать аудиофайл до 10 МБ</button>' +
+          wrap.innerHTML = '<button type="button" id="music-pick-file-btn" style="margin:8px 0 4px;width:100%;padding:9px;border-radius:10px;border:1px solid rgba(84,178,255,0.45);background:rgba(84,178,255,0.16);color:#8ad0ff;font-weight:700;cursor:pointer;">Выбрать аудиофайл до 15 МБ</button>' +
             '<div id="music-file-status" style="font-size:12px;color:#4ce59b;min-height:16px;margin-bottom:4px;"></div>';
           sub.insertAdjacentElement('afterend', wrap);
           wrap.querySelector('#music-pick-file-btn').onclick = function () { musicFileInp.click(); };

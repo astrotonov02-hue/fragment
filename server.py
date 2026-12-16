@@ -105,22 +105,30 @@ STATE_FILE = DATA_DIR / 'state.json'
 PORT = int(os.environ.get('PORT', '8099'))
 STATE_LOCK = threading.RLock()
 REQUEST_CTX = threading.local()
-MAX_MUSIC_UPLOAD = 10 * 1024 * 1024
+MAX_MUSIC_UPLOAD = 15 * 1024 * 1024
 MAX_MUSIC_COVER = 3 * 1024 * 1024
 
 
 def uploaded_audio_type(data):
-    if data.startswith(b'ID3') or (len(data) >= 4 and data[0] == 255 and data[1] & 0xE0 == 0xE0
-                                   and data[1] & 0x06 and data[2] & 0xF0 != 0xF0 and data[2] & 0x0C != 0x0C):
+    head = data[:4096]
+    if b'ID3' in head[:128]:
         return 'audio/mpeg'
+    for i in range(max(0, len(head) - 3)):
+        b0, b1, b2 = head[i], head[i + 1], head[i + 2]
+        if b0 == 0xFF and (b1 & 0xE0) == 0xE0 and (b1 & 0x06) != 0 and (b2 & 0xF0) != 0xF0 and (b2 & 0x0C) != 0x0C:
+            return 'audio/mpeg'
+        if b0 == 0xFF and b1 in (0xF0, 0xF1, 0xF8, 0xF9):
+            return 'audio/aac'
     if data.startswith(b'RIFF') and data[8:12] == b'WAVE':
         return 'audio/wav'
     if data.startswith(b'OggS'):
         return 'audio/ogg'
     if data.startswith(b'fLaC'):
         return 'audio/flac'
-    if data[4:12] in (b'ftypM4A ', b'ftypM4B '):
+    if len(data) >= 12 and data[4:8] == b'ftyp' and data[8:12] in (b'M4A ', b'M4B ', b'mp42', b'isom', b'iso2', b'aac '):
         return 'audio/mp4'
+    if data.startswith(b'\x1a\x45\xdf\xa3'):
+        return 'audio/webm'
     return None
 
 
@@ -2588,8 +2596,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 count = int(payload.get('count') or 1)
             except (TypeError, ValueError):
                 return self.send_json(400, {'ok': False, 'error': 'Некорректное количество кейсов'})
-            if count not in (1, 2, 5, 10, 15, 220):
-                return self.send_json(400, {'ok': False, 'error': 'Доступно: 1, 2, 5, 10, 15 или 220 кейсов'})
+            if count not in (1, 2, 5, 10, 15, 20):
+                return self.send_json(400, {'ok': False, 'error': 'Доступно: 1, 2, 5, 10, 15 или 20 кейсов'})
             if case_id == 'daily' and count != 1:
                 return self.send_json(400, {'ok': False, 'error': 'Ежедневный кейс можно открыть только 1 раз'})
             cost = case_obj['price']
