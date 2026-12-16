@@ -662,6 +662,22 @@
       border: 1px solid rgba(255,255,255,0.16);
     }
     .tg-asset-card-ico img { width: 42px; height: 42px; object-fit: contain; }
+    .tg-msg-sticker {
+      width: 124px; height: 124px; object-fit: contain; display: block;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,0.4));
+    }
+    .tg-msg-gif-wrap { position: relative; display: inline-block; }
+    .tg-msg-gif-badge {
+      position: absolute; top: 8px; left: 8px; padding: 2px 7px; border-radius: 6px;
+      background: rgba(15,21,31,0.72); color: #fff; font-size: 10.5px; font-weight: 700;
+    }
+    .tg-stk-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: 220px; overflow-y: auto; }
+    .tg-stk-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; padding: 6px; cursor: pointer; display: grid; place-items: center;
+    }
+    .tg-stk-btn:hover { background: rgba(84,178,255,0.18); border-color: #54b2ff; }
+    .tg-stk-btn img { width: 48px; height: 48px; object-fit: contain; }
     .tg-msg-photo {
       display: block; max-width: min(270px, 68vw); max-height: 300px;
       border-radius: 12px; object-fit: cover; margin-bottom: 4px; cursor: pointer;
@@ -800,6 +816,8 @@
             <button type="button" class="tg-em-tab" data-cat="gestures">Жесты</button>
             <button type="button" class="tg-em-tab" data-cat="crypto">NFT &amp; TON</button>
             <button type="button" class="tg-em-tab" data-cat="symbols">Символы</button>
+            <button type="button" class="tg-em-tab" data-cat="stickers">Стикеры</button>
+            <button type="button" class="tg-em-tab" data-cat="gifs">GIF</button>
           </div>
           <div class="tg-em-grid" id="em-grid"></div>
         </div>
@@ -954,7 +972,26 @@
       var pop = document.getElementById('emoji-pop');
       var emGrid = document.getElementById('em-grid');
 
+      var STICKER_SLUGS = ['plushpepe','durovscap','heartlocket','swisswatch','astralshard','preciouspeach','kissedfrog','signetring','lootbag','scaredcat','perfumebottle','diamondring'];
       function renderEmojiGrid() {
+        if (activeEmCat === 'stickers') {
+          emGrid.className = 'tg-stk-grid';
+          emGrid.innerHTML = STICKER_SLUGS.map(function (sl) {
+            var url = '/file/gifts/' + sl + '/thumb.webp';
+            return '<button type="button" class="tg-stk-btn js-send-stk" data-url="' + url + '"><img src="' + url + '" alt=""></button>';
+          }).join('');
+          return;
+        }
+        if (activeEmCat === 'gifs') {
+          emGrid.className = 'tg-stk-grid';
+          emGrid.innerHTML = '<button type="button" class="tg-stk-btn js-pick-gif" style="grid-column:span 4;padding:12px;color:#54b2ff;font-weight:700;font-size:13px;">Выбрать GIF с устройства</button>' +
+            ['plushpepe','astralshard','kissedfrog','scaredcat'].map(function (sl) {
+              var url = '/file/gifts/' + sl + '/thumb.webp';
+              return '<button type="button" class="tg-stk-btn js-send-gif" data-url="' + url + '"><img src="' + url + '" alt="" style="animation:tgGiftBounce 1.4s infinite;"></button>';
+            }).join('');
+          return;
+        }
+        emGrid.className = 'tg-em-grid';
         var list = EMOJI_CATS[activeEmCat] || EMOJI_CATS.faces;
         emGrid.innerHTML = list.map(function (em) {
           return '<button type="button" class="tg-em-pick" data-em="' + em + '">' + appleImgHtml(em, 'ios-em') + '</button>';
@@ -1006,7 +1043,42 @@
         }
       }
 
+      var gifFileInp = document.createElement('input');
+      gifFileInp.type = 'file'; gifFileInp.accept = 'image/gif,image/webp'; gifFileInp.style.display = 'none';
+      document.body.appendChild(gifFileInp);
+      gifFileInp.addEventListener('change', function () {
+        var f = gifFileInp.files && gifFileInp.files[0];
+        gifFileInp.value = '';
+        if (!f) return;
+        if (f.size > 850000) { notify('GIF больше 850 КБ'); return; }
+        var rd = new FileReader();
+        rd.onload = function () {
+          fetch('/api/messenger', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'send', me: myUser, chat_id: activeChatId, text: 'GIF', gif: rd.result })
+          }).then(function () { pop.classList.remove('open'); poll(); setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80); });
+        };
+        rd.readAsDataURL(f);
+      });
+
       pop.addEventListener('click', function (e) {
+        var sb = e.target.closest('.js-send-stk');
+        if (sb) {
+          fetch('/api/messenger', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'send', me: myUser, chat_id: activeChatId, text: 'Стикер', sticker: sb.getAttribute('data-url') })
+          }).then(function () { pop.classList.remove('open'); poll(); setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80); });
+          return;
+        }
+        var gb = e.target.closest('.js-send-gif');
+        if (gb) {
+          fetch('/api/messenger', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'send', me: myUser, chat_id: activeChatId, text: 'GIF', gif: gb.getAttribute('data-url') })
+          }).then(function () { pop.classList.remove('open'); poll(); setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80); });
+          return;
+        }
+        if (e.target.closest('.js-pick-gif')) { gifFileInp.click(); return; }
         var b = e.target.closest('.tg-em-pick');
         if (!b) return;
         insertEmojiToInput(b.getAttribute('data-em'));
@@ -1109,10 +1181,10 @@
               '<div style="font-size:12.5px;color:var(--tg-muted);margin-top:2px;">' + ((memList.length || (cur.members || []).length) + ' участников') + '</div>' +
             '</div>' +
             '<div class="tg-grp-acts">' +
-              '<button type="button" class="tg-grp-act" id="dr-grp-mute"><span>🔕</span><span>Звук</span></button>' +
-              '<button type="button" class="tg-grp-act" id="dr-share-asset"><span>↪</span><span>Актив</span></button>' +
-              '<button type="button" class="tg-grp-act" id="dr-grp-copy"><span>🔗</span><span>Ссылка</span></button>' +
-              '<button type="button" class="tg-grp-act" id="dr-clear-chat" style="color:#ff9a9a;"><span>🗑</span><span>Очистить</span></button>' +
+              '<button type="button" class="tg-grp-act" id="dr-grp-mute"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Звук</span></button>' +
+              '<button type="button" class="tg-grp-act" id="dr-share-asset"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Актив</span></button>' +
+              '<button type="button" class="tg-grp-act" id="dr-grp-copy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Ссылка</span></button>' +
+              '<button type="button" class="tg-grp-act" id="dr-clear-chat" style="color:#ff9a9a;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg><span>Очистить</span></button>' +
             '</div>' +
             '<div class="tg-drawer-section">' +
               '<div class="tg-grp-info-item" id="dr-copy-link">' +
@@ -1125,11 +1197,12 @@
               '</div>' +
             '</div>' +
             '<div class="tg-drawer-section">' +
-              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">🖼</span><span>' + photosCnt + ' фото</span></div>' +
-              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">🎁</span><span>' + giftsCnt + ' подарков и активов</span></div>' +
-              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">💎</span><span>' + tonCnt + ' переводов TON</span></div>' +
-              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">🔗</span><span>' + linksCnt + ' ссылок</span></div>' +
-              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico">💬</span><span>' + msgs.length + ' сообщений</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8ea3b8" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span><span>' + photosCnt + ' фото</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8ea3b8" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="3"/><text x="6" y="15" fill="#8ea3b8" stroke="none" font-size="8" font-weight="700">GIF</text></svg></span><span>' + msgs.filter(function(m){return !!m.gif;}).length + ' GIF · ' + msgs.filter(function(m){return !!m.sticker;}).length + ' стикеров</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8ea3b8" stroke-width="1.8"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/></svg></span><span>' + giftsCnt + ' подарков и активов</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8ea3b8" stroke-width="1.8"><polygon points="12 2 22 9 12 22 2 9 12 2"/></svg></span><span>' + tonCnt + ' переводов TON</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8ea3b8" stroke-width="1.8"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><span>' + linksCnt + ' ссылок</span></div>' +
+              '<div class="tg-grp-media-row"><span class="tg-grp-media-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8ea3b8" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span>' + msgs.length + ' сообщений</span></div>' +
             '</div>' +
             '<div class="tg-drawer-section">' +
               '<div style="font-size:12px;font-weight:700;color:var(--tg-muted);letter-spacing:0.04em;">' + memList.length + ' УЧАСТНИКОВ</div>' +
@@ -1142,7 +1215,7 @@
                   '<span style="display:flex;align-items:center;gap:9px;min-width:0;">' +
                     '<span class="tg-ava" style="width:36px;height:36px;font-size:13px;background:' + avaGradient(mp.name) + ';flex-shrink:0;">' + avHtml + '</span>' +
                     '<span style="min-width:0;"><div style="font-size:13.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(mp.name) + '</div>' +
-                    '<div style="font-size:11.5px;color:#54b2ff;">' + esc(stTxt) + '</div></span>' +
+                    '<div style="font-size:11.5px;color:' + (mp.online ? '#54b2ff' : '#8e9fb2') + ';">' + esc(stTxt) + '</div></span>' +
                   '</span>' +
                   (mp.is_muted ? '<span class="tg-mute-tag">Muted</span>' : (mp.is_admin ? '<span class="tg-adm-tag">Admin</span>' : '')) +
                 '</a>';
@@ -1245,7 +1318,7 @@
             '" aria-current="' + active + '">' +
             '<span class="tg-ava" aria-hidden="true" style="background:' + avaGradient(title) + ';">' +
               (c.avatar_image ? '<img src="' + esc(c.avatar_image) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">' : (c.avatar_emoji ? renderAppleEmojis(c.avatar_emoji) : renderAppleEmojis(avaTxt))) +
-              (c.type === 'dm' && c.status === 'online' ? '<span class="tg-ava-dot"></span>' : '') +
+              (c.type === 'dm' && c.online ? '<span class="tg-ava-dot"></span>' : '') +
             '</span>' +
             '<span class="tg-chat-meta">' +
               '<span class="tg-chat-top">' +
@@ -1276,7 +1349,7 @@
           subEl.style.color = '#54b2ff';
         } else {
           subEl.style.color = '';
-          subEl.textContent = cur.type === 'bot' ? 'Бот' : (cur.type === 'group' ? ((cur.members || []).length + ' участников') : ((curPeer && curPeer.status_text && curPeer.status_text !== 'online') ? curPeer.status_text : 'Личный чат'));
+          subEl.textContent = cur.type === 'bot' ? 'Бот' : (cur.type === 'group' ? ((cur.members || []).length + ' участников') : (cur.status || (curPeer && curPeer.status_text) || 'не в сети'));
         }
         var profLnk = document.getElementById('top-prof-link');
         if (profLnk) {
@@ -1441,8 +1514,10 @@
               '</div>' +
               (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender">' + esc(m.from_name || m.from) + '</div>' : '') +
               (m.reply_to ? '<div class="tg-msg-reply">' + renderAppleEmojis(m.reply_to) + '</div>' : '') +
+              (m.sticker ? '<img class="tg-msg-sticker" src="' + esc(m.sticker) + '" alt="Sticker" loading="lazy">' : '') +
+              (m.gif ? '<div class="tg-msg-gif-wrap"><img class="tg-msg-photo js-photo-zoom" src="' + esc(m.gif) + '" alt="GIF" loading="lazy"><span class="tg-msg-gif-badge">GIF</span></div>' : '') +
               (m.image ? '<img class="tg-msg-photo js-photo-zoom" src="' + esc(m.image) + '" alt="Фото" loading="lazy">' : '') +
-              (m.image && m.text === '📷 Фото' ? '' : '<span style="white-space:pre-line;">' + renderAppleEmojis(m.text, bigEmoji) + '</span>') +
+              ((m.sticker || m.gif || (m.image && (m.text === '📷 Фото' || m.text === 'Фото'))) ? '' : '<span style="white-space:pre-line;">' + renderAppleEmojis(m.text, bigEmoji) + '</span>') +
               cardHtml + galleryHtml + btnsHtml + rxHtml +
               '<span class="tg-msg-foot">' + (m.edited ? 'ред. ' : '') + esc(m.time) + (isMe ? ' <span class="tg-checks" aria-label="Отправлено">✓</span>' : '') + '</span>' +
             '</div>' +
@@ -1484,8 +1559,19 @@
       function poll() {
         var user = myUser;
         fetch('/api/messenger?me=' + encodeURIComponent(myUser))
-          .then(function (r) { return r.json(); })
-          .then(function (res) {
+          .then(async function (r) { return {status: r.status, data: await r.json()}; })
+          .then(function (response) {
+            var res = response.data;
+            if (user === myUser && response.status === 401 && dataCache) {
+              dataCache = null;
+              seenMsgIds = null;
+              activeChatId = null;
+              setDrawer(false);
+              document.getElementById('tg-feed-inner').replaceChildren();
+              document.getElementById('chat-list').textContent = 'Войдите, чтобы открыть чаты';
+              window.LocalFragmentAuthModal?.('login', true);
+              return;
+            }
             if (user !== myUser || !res.ok) return;
             if (seenMsgIds === null) {
               seenMsgIds = {};

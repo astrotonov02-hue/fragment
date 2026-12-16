@@ -24,6 +24,23 @@ import secrets
 ADMIN_OWNER_USERNAME = '@owner'
 ADMIN_ACCESS_CODE = 'hhj9AGDS9HJ=IFJ'
 ADMIN_TOKENS = {}
+LAST_SEEN = {}
+
+
+def presence_info(uid):
+    ts_val = LAST_SEEN.get(uid, 0)
+    if ts_val and (time.time() - ts_val) < 25:
+        return True, 'в сети'
+    if not ts_val:
+        return False, 'был(а) недавно'
+    diff = int(time.time() - ts_val)
+    if diff < 60:
+        return False, 'был(а) только что'
+    if diff < 3600:
+        return False, f'был(а) {diff // 60} мин. назад'
+    if diff < 86400:
+        return False, f'был(а) {diff // 3600} ч. назад'
+    return False, f'был(а) {diff // 86400} дн. назад'
 COW_ROUTES = {
     'calm': (12, 14, 17, 20, 23, 26),
     'normal': (16, 20, 24, 28, 32, 36),
@@ -88,6 +105,33 @@ STATE_FILE = DATA_DIR / 'state.json'
 PORT = int(os.environ.get('PORT', '8099'))
 STATE_LOCK = threading.RLock()
 REQUEST_CTX = threading.local()
+MAX_MUSIC_UPLOAD = 10 * 1024 * 1024
+MAX_MUSIC_COVER = 3 * 1024 * 1024
+
+
+def uploaded_audio_type(data):
+    if data.startswith(b'ID3') or (len(data) >= 4 and data[0] == 255 and data[1] & 0xE0 == 0xE0
+                                   and data[1] & 0x06 and data[2] & 0xF0 != 0xF0 and data[2] & 0x0C != 0x0C):
+        return 'audio/mpeg'
+    if data.startswith(b'RIFF') and data[8:12] == b'WAVE':
+        return 'audio/wav'
+    if data.startswith(b'OggS'):
+        return 'audio/ogg'
+    if data.startswith(b'fLaC'):
+        return 'audio/flac'
+    if data[4:12] in (b'ftypM4A ', b'ftypM4B '):
+        return 'audio/mp4'
+    return None
+
+
+def uploaded_cover_type(data):
+    if data.startswith(b'\x89PNG\r\n\x1a\n') and data[12:16] == b'IHDR':
+        return 'image/png'
+    if data.startswith(b'\xff\xd8\xff') and data.endswith(b'\xff\xd9'):
+        return 'image/jpeg'
+    if data.startswith(b'RIFF') and data[8:16] in (b'WEBPVP8 ', b'WEBPVP8L', b'WEBPVP8X'):
+        return 'image/webp'
+    return None
 
 BASE_CRYPTO_COINS = {
     'TON': ('ton_balance', 0.76, 4, 0.016),
@@ -341,10 +385,30 @@ def merge_defaults(state):
     if leg_titles == ['Midnight TON', 'Fragment Echo', 'Astral Shard']:
         u_obj['tracks'] = []
         u_obj['active_track'] = 0
+    for index, track in enumerate(u_obj.get('tracks') or []):
+        if not track.get('id'):
+            identity = json.dumps([index, track.get('title'), track.get('url')])
+            track['id'] = track.get('upload_id') or uuid.uuid5(uuid.NAMESPACE_URL, identity).hex
     if is_cr:
         u_obj['premium_lifetime'] = True
         if int(u_obj.get('premium_months') or 0) < 9999:
             u_obj['premium_months'] = 9999
+    if str(u_obj.get('username') or '').lower() == '@clouder' and not u_obj.get('pepe777_granted'):
+        u_obj['pepe777_granted'] = True
+        gifts_lst = state.setdefault('owned_gifts', [])
+        if not any((g.get('title') or '').lower() == 'plush pepe #777' for g in gifts_lst):
+            gifts_lst.insert(0, {
+                'slug': 'plushpepe',
+                'title': 'Plush Pepe #777',
+                'model': 'Emerald',
+                'model_key': 'aurora',
+                'backdrop': 'Emerald Green',
+                'backdrop_bg': 'radial-gradient(circle at 50% 45%, #126b48 0%, #091d15 78%)',
+                'price': GIFT_FLOORS.get('plushpepe', 8500),
+                'thumb': '/file/gifts/plushpepe/thumb.webp',
+                'acquired_at': datetime.now().strftime('%Y-%m-%d %H:%M'),
+                'source': 'Creator Grant',
+            })
     for chat in state['chats']:
         for index, message in enumerate(chat['messages']):
             message.setdefault('id', f'legacy_{chat["id"]}_{index}')
@@ -453,12 +517,14 @@ def chat_view(chat, uid, users):
             except Exception:
                 peer_u = {}
         disp_name = peer_u.get('name') or peer.get('name') or peer['username']
+        is_on, st_txt = presence_info(peer.get('id'))
         return {**chat, 'members': peers, 'messages': messages, 'title': disp_name,
                 'username': peer['username'],
                 'avatar': disp_name[:2].upper(),
                 'avatar_image': peer_u.get('avatar_image', ''),
                 'avatar_emoji': peer_u.get('avatar_emoji', ''),
-                'status': 'Личный чат'}
+                'online': is_on,
+                'status': st_txt}
     if chat.get('type') == 'group':
         muted_set = {m.lower() for m in chat.get('muted', [])}
         member_profiles = []
@@ -476,7 +542,8 @@ def chat_view(chat, uid, users):
                 'name': pu.get('name') or u_rec.get('name') or uname.lstrip('@'),
                 'avatar_image': pu.get('avatar_image', ''),
                 'avatar_emoji': pu.get('avatar_emoji', ''),
-                'status_text': pu.get('status_text', 'online'),
+                'online': presence_info(mid)[0],
+                'status_text': presence_info(mid)[1],
                 'is_admin': uname.lower() in CREATOR_USERNAMES,
                 'is_muted': uname.lower() in muted_set,
             })
@@ -1263,7 +1330,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         m = re.search(r'(?:^|;\s*)frag_session=([a-zA-Z0-9]+)', cookie)
         if not m:
             return None
-        return db.get_session_user(m.group(1))
+        u = db.get_session_user(m.group(1))
+        if u and u.get('id'):
+            LAST_SEEN[u['id']] = time.time()
+        return u
 
     def get_session_token(self):
         cookie = self.headers.get('Cookie', '')
@@ -1297,6 +1367,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         return json.loads(self.rfile.read(length).decode('utf-8'))
 
     def do_GET(self):
+        if upload := re.fullmatch(r'/media/music/([0-9a-f]{32})', urllib.parse.urlparse(self.path).path):
+            return self.send_music(upload[1])
         auth_user = self.get_auth_user()
         if auth_user and self.path.startswith(('/api/', '/admin')) and db.load_user_state(auth_user['id'], merge_defaults, DEFAULT_STATE)['user'].get('banned'):
             auth_user = None
@@ -1305,6 +1377,109 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             return self._do_get_inner(auth_user)
         finally:
             REQUEST_CTX.user_id = None
+
+    def do_HEAD(self):
+        if upload := re.fullmatch(r'/media/music/([0-9a-f]{32})', urllib.parse.urlparse(self.path).path):
+            return self.send_music(upload[1], head_only=True)
+        super().do_HEAD()
+
+    def send_music(self, upload_id, head_only=False):
+        media = db.music_upload(upload_id)
+        if media is None:
+            return self.send_error(404)
+        mime, data = media
+        size = len(data)
+        start, end = 0, size - 1
+        range_header = self.headers.get('Range')
+        if range_header:
+            match = re.fullmatch(r'bytes=(\d{0,16})-(\d{0,16})', range_header)
+            if match and match[1]:
+                start = int(match[1])
+                end = min(end, int(match[2])) if match[2] else end
+            elif match and match[2]:
+                start = max(0, size - int(match[2]))
+            else:
+                start = size
+            if start >= size or end < start:
+                self.send_response(416)
+                self.send_header('Content-Range', f'bytes */{size}')
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+        self.send_response(206 if range_header else 200)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(end - start + 1))
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Cache-Control', 'no-cache')
+        if range_header:
+            self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(data[start:end + 1])
+
+    def receive_music(self, query):
+        auth_user = self.get_auth_user()
+        if not auth_user:
+            return self.send_json(401, {'ok': False, 'error': 'Войдите, чтобы загрузить трек'})
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            length = 0
+        if not 0 < length <= MAX_MUSIC_UPLOAD:
+            return self.send_json(413, {'ok': False, 'error': 'Размер аудиофайла должен быть от 1 байта до 10 МБ'})
+        audio = self.rfile.read(length)
+        mime = uploaded_audio_type(audio)
+        if len(audio) != length or not mime:
+            return self.send_json(400, {'ok': False, 'error': 'Выберите аудиофайл MP3, WAV, OGG, FLAC или M4A'})
+        params = urllib.parse.parse_qs(query)
+        title = (params.get('title', [''])[0].strip() or 'Мой трек')[:140]
+        artist = (params.get('artist', [''])[0].strip() or 'Неизвестный исполнитель')[:140]
+        uid = auth_user['id']
+        with STATE_LOCK:
+            state = db.load_user_state(uid, merge_defaults, DEFAULT_STATE)
+            if state['user'].get('banned'):
+                return self.send_json(403, {'ok': False, 'error': 'Аккаунт заблокирован'})
+            upload_id = uuid.uuid4().hex
+            tracks = state['user']['tracks']
+            tracks.append({'id': upload_id, 'title': title, 'artist': artist, 'url': '/media/music/' + upload_id, 'upload_id': upload_id})
+            state['user']['active_track'] = len(tracks) - 1
+            db.save_user_state(uid, state, music=[(upload_id, mime, audio)])
+            return self.send_json(200, {'ok': True, 'state': state_response(state, auth_user)})
+
+    def receive_music_cover(self, query):
+        auth_user = self.get_auth_user()
+        if not auth_user:
+            return self.send_json(401, {'ok': False, 'error': 'Войдите, чтобы добавить обложку'})
+        track_id = urllib.parse.parse_qs(query).get('track', [''])[0]
+        if not re.fullmatch(r'[0-9a-f]{32}', track_id):
+            return self.send_json(400, {'ok': False, 'error': 'Выберите трек'})
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            length = 0
+        if not 0 < length <= MAX_MUSIC_COVER:
+            return self.send_json(413, {'ok': False, 'error': 'Размер обложки должен быть до 3 МБ'})
+        data = self.rfile.read(length)
+        mime = uploaded_cover_type(data)
+        if len(data) != length or not mime:
+            return self.send_json(400, {'ok': False, 'error': 'Выберите изображение JPG, PNG или WebP'})
+
+        uid = auth_user['id']
+        with STATE_LOCK:
+            state = db.load_user_state(uid, merge_defaults, DEFAULT_STATE)
+            if state['user'].get('banned'):
+                return self.send_json(403, {'ok': False, 'error': 'Аккаунт заблокирован'})
+            track = next((item for item in state['user']['tracks'] if item['id'] == track_id), None)
+            if track is None:
+                return self.send_json(404, {'ok': False, 'error': 'Трек не найден'})
+            cover_id = uuid.uuid4().hex
+            changes = [(cover_id, mime, data)]
+            if previous := track.get('cover_id'):
+                changes.append((previous, None, None))
+            track.update(cover_id=cover_id, cover='/media/music/' + cover_id)
+            db.save_user_state(uid, state, music=changes)
+            return self.send_json(200, {'ok': True, 'state': state_response(state, auth_user)})
 
     def _do_get_inner(self, auth_user):
         parsed = urllib.parse.urlparse(self.path)
@@ -1388,11 +1563,14 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 'profile': {
                     'username': rec['username'],
                     'name': tu.get('name') or rec['name'],
-                    'status_text': tu.get('status_text', 'online'),
+                    'online': presence_info(rec['id'])[0],
+                    'status_text': presence_info(rec['id'])[1],
                     'bio': tu.get('bio', ''),
                     'avatar_emoji': tu.get('avatar_emoji', ''),
                     'avatar_image': tu.get('avatar_image', ''),
                     'profile_bg': tu.get('profile_bg', ''),
+                    'theme': tset.get('theme', 'fragment'),
+                    'accent': tset.get('accent', ''),
                     'premium_months': tu.get('premium_months', 0),
                     'premium_lifetime': bool(tu.get('premium_lifetime') or int(tu.get('premium_months') or 0) >= 9999),
                     'premium_emoji': tu.get('premium_emoji', ''),
@@ -1542,6 +1720,12 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         return None
 
     def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path.rstrip('/')
+        if path == '/api/music/upload':
+            return self.receive_music(parsed.query)
+        if path == '/api/music/cover':
+            return self.receive_music_cover(parsed.query)
         try:
             payload = self.read_json_body()
             if not isinstance(payload, dict):
@@ -1549,7 +1733,6 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         except (ValueError, UnicodeError):
             return self.send_json(400, {'ok': False, 'error': 'Invalid JSON'})
 
-        path = urllib.parse.urlparse(self.path).path.rstrip('/')
         if path == '/api/auth/register':
             raw_u = str(payload.get('username') or '').strip()
             uname = '@' + raw_u.lstrip('@')
@@ -1816,6 +1999,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
 
         if path == '/api/music':
             action = payload.get('action')
+            removed_media = []
             if action == 'select':
                 state['user']['active_track'] = int(payload.get('index', 0))
             elif action == 'add':
@@ -1823,14 +2007,18 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 artist = (payload.get('artist') or 'Unknown').strip()
                 url = (payload.get('url') or 'synth:midnight').strip()
                 if title:
-                    state['user']['tracks'].append({'title': title, 'artist': artist, 'url': url, 'duration': '3:00'})
+                    state['user']['tracks'].append({'id': uuid.uuid4().hex, 'title': title, 'artist': artist, 'url': url, 'duration': '3:00'})
                     state['user']['active_track'] = len(state['user']['tracks']) - 1
             elif action == 'delete':
                 idx = int(payload.get('index', -1))
                 if 0 <= idx < len(state['user']['tracks']):
-                    state['user']['tracks'].pop(idx)
+                    track = state['user']['tracks'].pop(idx)
+                    removed_media = [(track[key], None, None) for key in ('upload_id', 'cover_id') if track.get(key)]
                     state['user']['active_track'] = 0
-            save_state(state)
+            if removed_media:
+                db.save_user_state(uid, state, music=removed_media)
+            else:
+                save_state(state)
             return self.send_json(200, {'ok': True, 'state': state_response(state, auth_user)})
 
         if path == '/api/messenger':
@@ -1909,10 +2097,16 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     pass
                 else:
                     img = None
-                if not text and not img:
+                sticker = payload.get('sticker')
+                if not (isinstance(sticker, str) and sticker.startswith('/file/gifts/')):
+                    sticker = None
+                gif = payload.get('gif')
+                if not (isinstance(gif, str) and (gif.startswith('data:image/') or gif.startswith('/')) and len(gif) <= 900000):
+                    gif = None
+                if not text and not img and not sticker and not gif:
                     return self.send_json(400, {'ok': False, 'error': 'Empty'})
-                if not text and img:
-                    text = '📷 Фото'
+                if not text:
+                    text = 'Стикер' if sticker else ('GIF' if gif else 'Фото')
                 shared = db.get_shared_chat(chat_id)
                 if shared and auth_user['id'] in shared.get('member_ids', []):
                     if state['user']['username'].lower() in [m.lower() for m in shared.get('muted', [])]:
@@ -1927,6 +2121,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     }
                     if img:
                         msg['image'] = img
+                    if sticker:
+                        msg['sticker'] = sticker
+                    if gif:
+                        msg['gif'] = gif
                     if payload.get('reply_to'):
                         msg['reply_to'] = payload['reply_to']
                     if payload.get('card'):
@@ -1950,6 +2148,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                             msg['reply_to'] = payload['reply_to']
                         if img:
                             msg['image'] = img
+                        if sticker:
+                            msg['sticker'] = sticker
+                        if gif:
+                            msg['gif'] = gif
                         if payload.get('card'):
                             msg['card'] = payload['card']
                         c['messages'].append(msg)
