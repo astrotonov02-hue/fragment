@@ -1575,10 +1575,14 @@
             }).join('') + '</div>';
           }
 
+          var sKey = (m.from || '').toLowerCase();
+          var sProf = (dataCache.profiles && dataCache.profiles[sKey]) || null;
+          var sDispName = (sProf && sProf.name) || m.from_name || m.from || '?';
           var senderAvaHtml = '';
           if (!isMe && cur.type !== 'dm') {
-            var sName = m.from_name || m.from || '?';
-            senderAvaHtml = '<div class="tg-msg-row-ava ' + (isTail ? '' : 'spacer') + '" style="background:' + avaGradient(sName) + ';">' + esc(sName.slice(0, 2).toUpperCase()) + '</div>';
+            var sAvaInner = (sProf && sProf.avatar_image) ? '<img src="' + esc(sProf.avatar_image) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">' : ((sProf && sProf.avatar_emoji) ? esc(sProf.avatar_emoji) : esc(sDispName.slice(0, 2).toUpperCase()));
+            var sAvaBg = (sProf && sProf.avatar_image) ? 'transparent' : avaGradient(sDispName);
+            senderAvaHtml = '<div class="tg-msg-row-ava js-open-sender ' + (isTail ? '' : 'spacer') + '" data-u="' + esc(m.from || '') + '" title="Профиль / Написать" style="cursor:pointer;background:' + sAvaBg + ';">' + sAvaInner + '</div>';
           }
 
           html += '<div class="tg-msg-row ' + (isMe ? 'out' : 'in') + (samePrev ? '' : ' new-grp') + '">' +
@@ -1595,7 +1599,7 @@
                 (isMe ? '<button type="button" class="js-del" data-mid="' + esc(m.id) + '">Удал.</button>' : '') +
                 (cur.id === 'community_chat' && ['@clouder', '@owner'].indexOf(myUser.toLowerCase()) !== -1 && !isMe ? '<button type="button" class="js-mute" data-u="' + esc(m.from) + '">Мут</button>' : '') +
               '</div>' +
-              (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender">' + esc(m.from_name || m.from) + '</div>' : '') +
+              (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender js-open-sender" data-u="' + esc(m.from || '') + '" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;">' + esc(sDispName) + (sProf && sProf.is_creator ? BOT_VERIFIED_SVG : '') + premBadgeHtml(sProf) + '</div>' : '') +
               (m.reply_to ? '<div class="tg-msg-reply">' + renderAppleEmojis(m.reply_to) + '</div>' : '') +
               (m.sticker ? '<img class="tg-msg-sticker" src="' + esc(m.sticker) + '" alt="Sticker" loading="lazy">' : '') +
               (m.gif ? '<div class="tg-msg-gif-wrap"><img class="tg-msg-photo js-photo-zoom" src="' + esc(m.gif) + '" alt="GIF" loading="lazy"><span class="tg-msg-gif-badge">GIF</span></div>' : '') +
@@ -1863,6 +1867,35 @@
             au.ontimeupdate = function () { if (fill && au.duration) fill.style.width = Math.min(100, (au.currentTime / au.duration) * 100) + '%'; };
             au.onended = function () { vp.textContent = '▶'; if (fill) fill.style.width = '0%'; };
           } else { au.pause(); vp.textContent = '▶'; }
+          return;
+        }
+        var sndBtn = e.target.closest('.js-open-sender');
+        if (sndBtn) {
+          var su = sndBtn.getAttribute('data-u') || '';
+          if (!su || su.indexOf('@') !== 0) return;
+          var sp = (dataCache && dataCache.profiles && dataCache.profiles[su.toLowerCase()]) || {};
+          var sTitle = (sp.name || su) + ' (' + su + ')';
+          if (window.LocalFragmentForm) {
+            window.LocalFragmentForm({
+              title: sTitle,
+              subtitle: 'Открыть личный чат или перейти в профиль',
+              okText: 'Написать в ЛС',
+              cancelText: 'Закрыть',
+              fields: []
+            }).then(function (ok) {
+              if (!ok) return;
+              fetch('/api/messenger', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'open_dm', target: su })
+              }).then(function (r) { return r.json(); }).then(function (res) {
+                if (res && res.ok && res.chat) { activeChatId = res.chat.id; poll(); }
+              });
+            });
+            var md = document.querySelector('.lf-md-sub');
+            if (md) md.insertAdjacentHTML('afterend', '<a href="/u/' + esc(su.replace(/^@/, '')) + '" style="display:inline-block;margin-top:8px;padding:7px 12px;border-radius:9px;background:rgba(84,178,255,0.16);color:#54b2ff;font-weight:700;font-size:13px;text-decoration:none;">Открыть профиль →</a>');
+          } else {
+            location.href = '/u/' + encodeURIComponent(su.replace(/^@/, ''));
+          }
           return;
         }
         var cw = e.target.closest('.js-circle-toggle');
