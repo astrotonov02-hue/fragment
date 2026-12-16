@@ -58,7 +58,10 @@
     var hdr = document.querySelector('.tm-header');
     if (hdr) hdr.style.backgroundColor = pal.header;
     if (!options?.preview) {
-      try { localStorage.setItem('fragment_local_theme', JSON.stringify(settings)); } catch (e) {}
+      try {
+        localStorage.setItem('fragment_local_theme', JSON.stringify(settings));
+        localStorage.setItem('fragment_local_theme_vars', JSON.stringify({ bg: pal.bg, card: pal.card, accent: accent, ink: accentInk(accent), light: pal.light, glow: pal.glow, header: pal.header }));
+      } catch (e) {}
     }
   }
   window.LocalApplyTheme = applyTheme;
@@ -141,7 +144,7 @@
     container.innerHTML = [
       '<div class="local-header-bar">',
       '  <a href="/wallet" class="local-nav-link' + act('/wallet') + '">Tonkeeper</a>',
-      (document.querySelector('.tm-header-tabs') ? '' : '  <a href="/messages" id="local-chats-link" class="local-nav-link' + act('/messages') + '">Чаты</a>'),
+      '  <a href="/messages" id="local-chats-link" class="local-nav-link' + act('/messages') + '">Чаты</a>',
       (authStatus === false ? '  <button type="button" class="local-menu-btn" id="local-open-auth" style="background:var(--local-accent,#248bda) !important;color:var(--local-accent-ink,#fff) !important;">Войти / Рег.</button>' : ''),
       '  <div class="local-menu-wrap">',
       '    <button type="button" class="local-menu-btn" id="local-acc-btn">' + esc(uname) + ' <span style="opacity:.6;font-size:10px;">▾</span></button>',
@@ -173,14 +176,7 @@
       adsTab.textContent = 'Ads';
       mainTabs.append(adsTab);
     }
-    if (adsTab && !document.getElementById('local-chats-link')) {
-      var chatTab = document.createElement('a');
-      chatTab.id = 'local-chats-link';
-      chatTab.href = '/messages';
-      chatTab.className = 'tm-header-tab' + (curP.startsWith('/messages') ? ' tab-active' : '');
-      chatTab.textContent = 'Чаты';
-      adsTab.after(chatTab);
-    }
+    // local-chats-link is always rendered in .local-header-bar
 
     var mBtn = document.getElementById('local-acc-btn');
     var mDrop = document.getElementById('local-acc-drop');
