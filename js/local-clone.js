@@ -220,6 +220,7 @@
         card.className = 'tm-grid-item';
         card.style.cssText = 'display:block;background:var(--local-card,#1e252d);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;text-decoration:none;color:inherit;';
         if (isMine) card.dataset.listing = 'true';
+        if (l.id) card.dataset.listingId = l.id;
         card.dataset.giftTitle = l.title;
         card.dataset.giftPrice = l.price;
         card.dataset.giftThumb = (l.item && l.item.thumb) || '/img/fragment_icon.svg';
@@ -235,6 +236,7 @@
       var tr = document.createElement('tr');
       tr.className = 'tm-row-selectable';
       if (isMine) tr.dataset.listing = 'true';
+      if (l.id) tr.dataset.listingId = l.id;
       var sub = targetKind === 'username' ? l.title.replace(/^@/, '') + '.t.me' : (isMine ? 'Your Listing' : (l.seller || 'P2P'));
       tr.innerHTML = [
         '<td><a href="' + href + '" class="table-cell"><div class="table-cell-value-row"><div class="table-cell-value tm-value">' + esc(l.title) + '</div></div><div class="table-cell-desc tm-nowrap"><span class="accent-color">' + esc(sub) + '</span></div></a></td>',
@@ -547,10 +549,12 @@
     if (!unavailable) buyBtn.addEventListener('click', function () {
       buyBtn.disabled = true;
       buyBtn.textContent = 'Processing...';
-      fetch('/api/buy', {
+      var lidEl = link.closest('[data-listing-id]');
+      var listingId = lidEl ? lidEl.dataset.listingId : '';
+      fetch(listingId ? '/api/market/buy' : '/api/buy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(listingId ? { id: listingId } : {
           lot: new URL(link.href).pathname, price: priceNum
         })
       })
