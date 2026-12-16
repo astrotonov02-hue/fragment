@@ -114,7 +114,8 @@
     '.local-toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 99999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }',
     '.local-toast-item { pointer-events: auto; background: rgba(26, 33, 42, 0.96); backdrop-filter: blur(12px); color: #fff; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 12px 16px; min-width: 240px; max-width: 360px; font-size: 13px; font-weight: 600; box-shadow: 0 14px 36px rgba(0,0,0,0.55); cursor: pointer; display: flex; align-items: center; gap: 10px; }',
     '.local-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--local-accent, #248bda); flex-shrink: 0; }',
-    '.tm-header-actions { display: flex !important; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }',
+    '.tm-header-actions:not(.tm-header-actions-thin) { display: flex !important; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }',
+    '.tm-header-actions-thin, .ton-auth-link { display: none !important; }',
     '@media (max-width: 720px) {',
     '  .tm-header { padding: 0 10px !important; gap: 6px; flex-wrap: wrap; height: auto !important; min-height: 54px; }',
     '  .tm-header-tabs-wrap { order: 3; width: 100%; overflow-x: auto; }',
@@ -814,12 +815,13 @@
       '    </div>',
       '  </div>',
       '  <div class="lf-auth-field" id="lf-auth-captcha-wrap" hidden>',
-      '    <label for="lf-auth-captcha">Проверка (капча)</label>',
-      '    <div style="display:flex;gap:8px;align-items:center;">',
-      '      <img id="lf-auth-captcha-img" alt="Капча" style="height:40px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);">',
-      '      <button type="button" id="lf-auth-captcha-ref" title="Обновить" style="height:40px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.06);color:#d7e4f2;cursor:pointer;">↻</button>',
-      '      <input id="lf-auth-captcha" name="captcha_answer" inputmode="numeric" placeholder="Ответ" autocomplete="off" style="flex:1;min-width:70px;">',
+      '    <label for="lf-auth-captcha">Введите 6 цифр с картинки</label>',
+      '    <div class="lf-auth-captcha-row">',
+      '      <img id="lf-auth-captcha-img" alt="Изображение проверочного кода" width="166" height="48" hidden>',
+      '      <button type="button" id="lf-auth-captcha-ref" aria-label="Обновить проверочный код" title="Обновить проверочный код">↻</button>',
+      '      <input id="lf-auth-captcha" name="captcha_answer" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр" autocomplete="off" disabled>',
       '    </div>',
+      '    <small id="lf-auth-captcha-status" role="status"></small>',
       '  </div>',
       '  <div class="lf-auth-bonus" id="lf-auth-bonus" hidden><span>Стартовый баланс</span><strong>+1 TON</strong></div>',
       '  <p class="lf-auth-error" id="lf-auth-err" role="alert"></p>',
@@ -848,11 +850,37 @@
     var capImg = dialog.querySelector('#lf-auth-captcha-img');
     var capRef = dialog.querySelector('#lf-auth-captcha-ref');
     var capInput = dialog.querySelector('#lf-auth-captcha');
+    var capStatus = dialog.querySelector('#lf-auth-captcha-status');
     var capId = '';
-    function loadCaptcha() {
-      fetch('/api/auth/captcha').then(function (r) { return r.json(); }).then(function (d) {
-        if (d && d.ok) { capId = d.captcha_id; capImg.src = d.image; capInput.value = ''; }
-      }).catch(function () {});
+    var capLoading = false;
+
+    function clearCaptcha() {
+      capId = '';
+      capImg.hidden = true;
+      capInput.value = '';
+      capInput.disabled = true;
+    }
+
+    async function loadCaptcha() {
+      if (capLoading) return;
+      clearCaptcha();
+      capLoading = capRef.disabled = true;
+      capStatus.textContent = 'Загружаем код…';
+      try {
+        var response = await fetch('/api/auth/captcha');
+        var result = await response.json();
+        if (!result.ok) throw new Error(result.error || 'Не удалось загрузить код.');
+        capImg.src = result.image;
+        capImg.hidden = false;
+        capId = result.captcha_id;
+        capInput.disabled = false;
+        capStatus.textContent = '';
+      } catch (e) {
+        capStatus.textContent = e instanceof TypeError || e instanceof SyntaxError
+          ? 'Не удалось загрузить код. Нажмите «Обновить» ещё раз.' : e.message;
+      } finally {
+        capLoading = capRef.disabled = false;
+      }
     }
     capRef.onclick = loadCaptcha;
 
@@ -920,6 +948,10 @@
       var payload = { phone: phone.value.trim(), password: password.value };
       if (tab !== 'login') payload.username = username.value.trim();
       if (tab === 'register') {
+        if (!capId) {
+          error.textContent = 'Загрузите новый проверочный код.';
+          return;
+        }
         payload.name = form.elements.name.value.trim();
         payload.captcha_id = capId;
         payload.captcha_answer = capInput.value.trim();
@@ -931,16 +963,22 @@
         return;
       }
       submit.disabled = loginTab.disabled = registerTab.disabled = legacyButton.disabled = true;
+      if (tab === 'register') capRef.disabled = true;
       submit.textContent = tab === 'register' ? 'Создаём аккаунт…' : tab === 'migrate' ? 'Привязываем номер…' : 'Входим…';
       var entered = false;
 
       fetch('/api/auth/' + (tab === 'migrate' ? 'migrate-phone' : tab), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
-      }).then(function (response) { return response.json(); }).then(function (result) {
+      }).then(async function (response) {
+        return { result: await response.json(), status: response.status };
+      }).then(function ({ result, status }) {
         if (!result.ok) {
           error.textContent = result.error || 'Ошибка авторизации';
-          if (tab === 'register') loadCaptcha();
+          if (tab === 'register') {
+            if (status === 429) clearCaptcha();
+            else loadCaptcha();
+          }
           return;
         }
         entered = true;
@@ -952,9 +990,11 @@
         location.reload();
       }).catch(function () {
         error.textContent = 'Проверьте подключение и попробуйте ещё раз.';
+        if (tab === 'register') clearCaptcha();
       }).finally(function () {
         if (entered) return;
         submit.disabled = loginTab.disabled = registerTab.disabled = legacyButton.disabled = false;
+        capRef.disabled = capLoading;
         submit.textContent = tab === 'register' ? 'Зарегистрироваться' : tab === 'migrate' ? 'Привязать и войти' : 'Войти';
       });
     });
@@ -1031,6 +1071,12 @@
       .lf-auth-close:hover, .lf-auth-tabs button:not(:disabled):hover { background-color: #e6edff2c; }
       .lf-auth-form { display: grid; gap: 11px; }
       .lf-auth-field { display: grid; gap: 5px; }
+      .lf-auth-captcha-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .lf-auth-captcha-row img { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid #ffffff24; }
+      .lf-auth-captcha-row button { width: 40px; height: 44px; border: 1px solid #ffffff24; border-radius: 8px; background: #ffffff10; color: #d7e4f2; font-size: 19px; }
+      .lf-auth-captcha-row input { flex: 1 1 80px; min-width: 0; }
+      #lf-auth-captcha-status { color: #bdcce1; }
+      #lf-auth-captcha-status:empty { display: none; }
       .lf-auth-field label { margin: 0; color: #d9e3f6; font-size: 13px; font-weight: 500; }
       .lf-auth-field input {
         width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid var(--auth-line);
