@@ -148,6 +148,7 @@ DEFAULT_STATE = {
     'owned_usernames': [],
     'owned_numbers': [],
     'owned_gifts': [],
+    'regular_gifts': [],
     'issued_identifiers': {'number': [], 'username': []},
     'listings': [],
     'accounts': [
@@ -204,6 +205,7 @@ ROUTE_MAP = {
     '/': 'index.html',
     '/numbers': 'numbers.html',
     '/gifts': 'gifts.html',
+    '/gift-shop': 'gift-shop.html',
     '/gifts.html': 'gifts.html',
     '/stars': 'stars.html',
     '/stars/buy': 'stars.html',
@@ -274,6 +276,7 @@ def merge_defaults(state):
                 message['from'] = chat.get('username', '')
             message.setdefault('from_name', chat['title'] if message['from'] != state['user']['username']
                                else state['user']['name'])
+    state['regular_gifts'] = regular_gift_inventory(state)
     update_gift_valuations(state)
     update_issued_identifiers(state, include_history=migrate_identifiers)
     return state
@@ -402,6 +405,7 @@ def state_response(state, auth_user):
         'available_gifts': list_gift_slugs(),
         'upgrade_number_min': NUMBER_MIN_VALUE,
         'market_listings': listings,
+        'regular_gifts': regular_gift_inventory(state),
         'chats': merged_chats(state, auth_user['id']),
     }
 
@@ -526,6 +530,33 @@ def rename_profile(state, username):
 
 GIFT_FLOORS = json.loads((ROOT / 'data' / 'gift-floors.json').read_text(encoding='utf-8'))['floor_ton']
 DAILY_CASE_BONUS = (0.25, 0.75)
+STAR_TON_RATE = 0.015
+GIFT_UPGRADE_MODELS = {
+    'aurora': 'Аврора', 'sapphire': 'Сапфир', 'ember': 'Янтарь',
+    'opal': 'Опал', 'night': 'Лунный свет',
+}
+GIFT_UPGRADE_SYMBOLS = (('Комета', '✷'), ('Грань', '◆'), ('Искра', '✦'), ('Орбита', '◈'), ('Орнамент', '❖'))
+
+
+def regular_gift_quote(slug):
+    floor = GIFT_FLOORS.get(slug)
+    if floor is None or gift_thumb(slug) == '/img/fragment_icon.svg':
+        return None
+    buy_stars = min(250, max(15, 5 * math.ceil(floor * 0.20 / (5 * STAR_TON_RATE))))
+    total_stars = 5 * math.ceil(floor * 1.05 / (5 * STAR_TON_RATE))
+    return {
+        'slug': slug, 'title': gift_collection_names().get(slug) or slug_to_title(slug),
+        'thumb': gift_thumb(slug), 'buy_stars': buy_stars,
+        'upgrade_stars': max(25, total_stars - buy_stars),
+    }
+
+
+def regular_gift_inventory(state):
+    gifts = []
+    for gift in state['regular_gifts']:
+        if quote := regular_gift_quote(gift['slug']):
+            gifts.append({**gift, **quote})
+    return gifts
 
 
 def update_gift_valuations(state):
@@ -1096,8 +1127,67 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         if path == '/api/auth/me':
             return self.send_json(200, {'ok': True, 'authenticated': bool(auth_user), 'user': auth_user})
 
+        if path == '/api/users':
+            reg = db.registered_users()
+            all_st = db.all_user_states()
+            out = []
+            for uid, uinfo in reg.items():
+                ust = (all_st.get(uid) or {}).get('user', {})
+                likes = ust.get('profile_likes', [])
+                out.append({
+                    'username': uinfo['username'],
+                    'name': ust.get('name') or uinfo['name'],
+                    'avatar_emoji': ust.get('avatar_emoji', ''),
+                    'avatar_image': ust.get('avatar_image', ''),
+                    'premium_months': ust.get('premium_months', 0),
+                    'premium_emoji': ust.get('premium_emoji', ''),
+                    'likes_count': len(likes),
+                })
+            return self.send_json(200, {'ok': True, 'users': out})
+
+        if path == '/api/profile':
+            qs = urllib.parse.parse_qs(parsed.query)
+            target_u = '@' + (qs.get('username', [''])[0] or '').strip().lstrip('@')
+            rec = registered_user(target_u)
+            if not rec:
+                return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
+            tst = db.load_user_state(rec['id'], merge_defaults, DEFAULT_STATE)
+            tu = tst.get('user', {})
+            tset = tst.get('settings', {})
+            likes = tu.get('profile_likes', [])
+            me_id = auth_user['id'] if auth_user else None
+            return self.send_json(200, {
+                'ok': True,
+                'is_self': bool(me_id and me_id == rec['id']),
+                'profile': {
+                    'username': rec['username'],
+                    'name': tu.get('name') or rec['name'],
+                    'status_text': tu.get('status_text', 'online'),
+                    'bio': tu.get('bio', ''),
+                    'avatar_emoji': tu.get('avatar_emoji', ''),
+                    'avatar_image': tu.get('avatar_image', ''),
+                    'profile_bg': tu.get('profile_bg', ''),
+                    'premium_months': tu.get('premium_months', 0),
+                    'premium_emoji': tu.get('premium_emoji', ''),
+                    'show_premium_badge': tset.get('show_premium_badge', False),
+                    'show_floating_gifts': tset.get('show_floating_gifts', True),
+                    'tracks': tu.get('tracks', []),
+                    'active_track': tu.get('active_track', 0),
+                    'owned_gifts': tst.get('owned_gifts', []),
+                    'owned_numbers': tst.get('owned_numbers', []),
+                    'owned_usernames': tst.get('owned_usernames', []),
+                    'likes_count': len(likes),
+                    'liked_by_me': bool(me_id and me_id in likes),
+                }
+            })
+
         if path == '/api/cases':
             return self.send_json(200, {'ok': True, 'cases': build_all_cases()})
+
+        if path == '/api/gifts/regular':
+            catalog = [quote for slug in GIFT_FLOORS if (quote := regular_gift_quote(slug))]
+            catalog.sort(key=lambda gift: (gift['buy_stars'], gift['title']))
+            return self.send_json(200, {'ok': True, 'gifts': catalog})
 
         if path == '/api/rates':
             rates, changes = get_rates_snapshot()
@@ -1110,7 +1200,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'auth_user': None,
                     'user': {'name': 'Гость', 'username': '@guest', 'ton_balance': 0, 'usdt_balance': 0, 'stars_balance': 0},
                     'settings': {'theme': 'fragment_dark', 'accent': '#248bda'},
-                    'owned_gifts': [], 'owned_numbers': [], 'owned_usernames': [],
+                    'owned_gifts': [], 'regular_gifts': [], 'owned_numbers': [], 'owned_usernames': [],
                     'listings': [], 'history': [], 'chats': [],
                     'available_gifts': list_gift_slugs(),
                     'upgrade_number_min': NUMBER_MIN_VALUE,
@@ -1177,6 +1267,11 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         path = path.rstrip('/') or '/'
+        if re.match(r'^/(?:u|user)/@?[a-zA-Z0-9_]{1,32}$', path):
+            target = ROOT / 'my-assets.html'
+            if target.exists():
+                return self.send_html(200, target.read_text(encoding='utf-8'))
+
         if path in ROUTE_MAP:
             target = ROOT / ROUTE_MAP[path]
             if target.exists():
@@ -1313,6 +1408,72 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 if not db.select_login_phone(uid, None if phone == settings['base'] else phone):
                     return self.send_json(409, {'ok': False, 'error': 'Этот анонимный номер уже используется'})
             return self.send_json(200, {'ok': True, 'phone': db.phone_settings(uid)})
+
+        if path == '/api/gifts/regular/buy':
+            slug = payload.get('slug')
+            operation = payload.get('id')
+            if not isinstance(operation, str) or not re.fullmatch(r'[0-9a-f]{32}', operation):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректный номер покупки'})
+            previous = next((entry for entry in state['history'] if entry.get('regular_purchase_id') == operation), None)
+            if previous:
+                if previous.get('regular_purchase_slug') != slug:
+                    return self.send_json(409, {'ok': False, 'error': 'Выберите подарок заново'})
+                return self.send_json(200, {'ok': True, 'state': state_response(state, auth_user)})
+            quote = regular_gift_quote(slug)
+            if not quote:
+                return self.send_json(404, {'ok': False, 'error': 'Подарок не найден'})
+            cost = quote['buy_stars']
+            if payload.get('stars') != cost:
+                return self.send_json(409, {'ok': False, 'error': 'Цена обновилась. Откройте каталог заново.'})
+            if state['user']['stars_balance'] < cost:
+                return self.send_json(400, {'ok': False, 'error': 'Не хватает Stars для покупки'})
+            state['user']['stars_balance'] -= cost
+            state['regular_gifts'].insert(0, {'id': operation, 'slug': slug, 'acquired_at': now})
+            state['history'].insert(0, {
+                'time': now, 'action': f'Куплен подарок {quote["title"]}', 'amount': f'-{cost} Stars',
+                'regular_purchase_id': operation, 'regular_purchase_slug': slug,
+            })
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'state': state_response(state, auth_user)})
+
+        if path == '/api/gifts/regular/upgrade':
+            gift_id = payload.get('id')
+            regular = next((gift for gift in state['regular_gifts'] if gift['id'] == gift_id), None)
+            if regular is None:
+                existing = next((gift for gift in state['owned_gifts'] if gift.get('regular_gift_id') == gift_id), None) if gift_id else None
+                if existing:
+                    return self.send_json(200, {'ok': True, 'gift': existing, 'state': state_response(state, auth_user)})
+                return self.send_json(404, {'ok': False, 'error': 'Обычный подарок не найден'})
+            slug = regular['slug']
+            quote = regular_gift_quote(slug)
+            if not quote:
+                return self.send_json(404, {'ok': False, 'error': 'Улучшение этой коллекции недоступно'})
+            cost = quote['upgrade_stars']
+            if payload.get('stars') != cost:
+                return self.send_json(409, {'ok': False, 'error': 'Цена улучшения обновилась. Обновите профиль.'})
+            if state['user']['stars_balance'] < cost:
+                return self.send_json(400, {'ok': False, 'error': 'Не хватает Stars для улучшения'})
+            taken, _, _ = get_taken_sets(state)
+            issued = db.all_issued_identifiers()['gift']
+            while True:
+                title = f'{slug_to_title(slug)} #{random.randint(10000, 999999)}'
+                if title.lower() not in taken and item_key('gift', title) not in issued:
+                    break
+            model_key = random.choice(tuple(GIFT_UPGRADE_MODELS))
+            backdrop = random.choice(GIFT_BACKDROPS)
+            symbol, symbol_icon = random.choice(GIFT_UPGRADE_SYMBOLS)
+            gift = {
+                'slug': slug, 'title': title, 'model': GIFT_UPGRADE_MODELS[model_key], 'model_key': model_key,
+                'backdrop': backdrop, 'backdrop_bg': BACKDROP_STYLES[backdrop], 'symbol': symbol,
+                'symbol_icon': symbol_icon, 'thumb': quote['thumb'], 'regular_gift_id': gift_id,
+                'acquired_at': now, 'source': 'Улучшение подарка',
+            }
+            state['user']['stars_balance'] -= cost
+            state['regular_gifts'].remove(regular)
+            state['owned_gifts'].insert(0, gift)
+            state['history'].insert(0, {'time': now, 'action': f'Улучшен подарок {title}', 'amount': f'-{cost} Stars'})
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'gift': gift, 'state': state_response(state, auth_user)})
 
         if path == '/api/buy':
             item_type = payload.get('type')
@@ -1639,6 +1800,24 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json(400, {'ok': False, 'error': error})
             save_state(state)
             return self.send_json(200, {'ok': True, 'state': state_response(state, auth_user)})
+
+        if path == '/api/profile/like':
+            target_u = '@' + str(payload.get('username') or '').strip().lstrip('@')
+            rec = registered_user(target_u)
+            if not rec:
+                return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
+            with STATE_LOCK:
+                tst = db.load_user_state(rec['id'], merge_defaults, DEFAULT_STATE)
+                likes = tst['user'].setdefault('profile_likes', [])
+                me_id = auth_user['id']
+                if me_id in likes:
+                    likes.remove(me_id)
+                    liked = False
+                else:
+                    likes.append(me_id)
+                    liked = True
+                db.save_user_state(rec['id'], tst)
+            return self.send_json(200, {'ok': True, 'liked': liked, 'likes_count': len(likes)})
 
         if path == '/api/pin_gift':
             idx = int(payload.get('index', -1))
@@ -2026,7 +2205,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 currency, wallet_field, decimals, minimum, rate = {
                     'ton': ('TON', 'ton_balance', 4, 0.1, 1),
                     'usdt': ('USDT', 'usdt_balance', 2, 0.08, 1 / 0.76),
-                    'stars': ('Stars', 'stars_balance', 0, 7, 0.015),
+                    'stars': ('Stars', 'stars_balance', 0, 7, STAR_TON_RATE),
                 }[stake_type]
                 amount = parse_amount(payload.get('amount') or 0, decimals=decimals)
                 if amount < minimum or state['user'][wallet_field] < amount:
