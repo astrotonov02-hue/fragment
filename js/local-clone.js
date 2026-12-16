@@ -139,6 +139,7 @@
       '      <a href="/market">P2P Market</a>',
       '      <a href="/cases">Cases</a>',
       '      <a href="/settings">Themes &amp; Settings</a>',
+      (authStatus === true && uname.toLowerCase() === '@owner' ? '      <a href="/admin" style="color:#ffce75 !important;">Админ-панель</a>' : ''),
       (authStatus === true ? '      <a href="#" id="local-logout-btn" style="color:#ff6b6b !important;">Выйти</a>' : ''),
       (authStatus === false ? '      <a href="#" id="local-login-drop-btn" style="color:#6ab2f2 !important;">Войти / Регистрация</a>' : ''),
       '    </div>',
