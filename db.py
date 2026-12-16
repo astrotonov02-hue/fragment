@@ -572,6 +572,16 @@ def update_user_password(user_id, new_password):
             conn.execute('UPDATE users SET password_hash = ? WHERE id = ?', (pw_hash, user_id))
 
 
+def delete_user(user_id):
+    with DB_LOCK:
+        with _connect() as conn:
+            conn.execute('DELETE FROM sessions WHERE user_id = ?', (user_id,))
+            conn.execute('DELETE FROM account_phones WHERE user_id = ?', (user_id,))
+            conn.execute('DELETE FROM shared_chat_members WHERE user_id = ?', (user_id,))
+            conn.execute('DELETE FROM user_states WHERE user_id = ?', (user_id,))
+            conn.execute('DELETE FROM users WHERE id = ?', (user_id,))
+
+
 def log_tx(ts, username, action, amount):
     with DB_LOCK:
         with _connect() as conn:

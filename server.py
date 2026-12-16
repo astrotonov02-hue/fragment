@@ -3251,6 +3251,21 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             db.save_user_state(t_uid, tst)
             return self.send_json(200, {'ok': True})
 
+        if path == '/api/admin/delete':
+            if not self.verify_admin_token(auth_user):
+                return self.send_json(403, {'ok': False, 'error': 'Доступ запрещён'})
+            try:
+                t_uid = int(payload.get('user_id'))
+            except (TypeError, ValueError):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректный user_id'})
+            u_rec = db.registered_users().get(t_uid)
+            if not u_rec:
+                return self.send_json(404, {'ok': False, 'error': 'Пользователь не найден'})
+            if u_rec['username'].lower() == ADMIN_OWNER_USERNAME:
+                return self.send_json(400, {'ok': False, 'error': 'Нельзя удалить @owner'})
+            db.delete_user(t_uid)
+            return self.send_json(200, {'ok': True})
+
         if path == '/api/cow/start':
             bet_type = payload.get('bet_type', 'crypto')
             mults = [1.25, 1.65, 2.25, 3.20, 5.00, 9.00]

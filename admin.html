@@ -147,6 +147,7 @@
               '<button type="button" class="adm-btn sec js-cr" data-id="' + u.id + '">Создатель</button>' +
               '<button type="button" class="adm-btn sec js-ban" data-id="' + u.id + '" style="color:#ff9a9a;">' + (u.banned ? 'Разбан' : 'Бан') + '</button>' +
               '<button type="button" class="adm-btn sec js-rst" data-id="' + u.id + '" data-u="' + esc(u.username) + '" style="color:#ffce75;">Обнулить</button>' +
+              (u.username.toLowerCase() !== '@owner' ? '<button type="button" class="adm-btn sec js-del-usr" data-id="' + u.id + '" data-u="' + esc(u.username) + '" style="background:rgba(235,87,87,0.2);color:#ff8a8a;">Удалить</button>' : '') +
             '</div></td>' +
           '</tr>';
         }).join('');
@@ -265,6 +266,25 @@
               body: JSON.stringify({ user_id: rUid })
             }).then(function (r) { return r.json(); }).then(function (res) {
               if (res && res.ok) { window.LocalFragmentToast && window.LocalFragmentToast('Аккаунт обнулён'); loadOverview(); }
+              else window.LocalFragmentToast && window.LocalFragmentToast((res && res.error) || 'Ошибка');
+            });
+          });
+        }
+        var dBtn = e.target.closest('.js-del-usr');
+        if (dBtn) {
+          var dUid = parseInt(dBtn.getAttribute('data-id'), 10);
+          var dU = dBtn.getAttribute('data-u');
+          window.LocalFragmentConfirm && window.LocalFragmentConfirm({
+            title: 'Удалить аккаунт ' + dU + '?',
+            subtitle: 'Аккаунт и все его данные будут удалены безвозвратно.',
+            okText: 'Удалить'
+          }).then(function (ok) {
+            if (!ok) return;
+            fetch('/api/admin/delete', {
+              method: 'POST', headers: headers(),
+              body: JSON.stringify({ user_id: dUid })
+            }).then(function (r) { return r.json(); }).then(function (res) {
+              if (res && res.ok) { window.LocalFragmentToast && window.LocalFragmentToast('Аккаунт удалён'); loadOverview(); }
               else window.LocalFragmentToast && window.LocalFragmentToast((res && res.error) || 'Ошибка');
             });
           });
