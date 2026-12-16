@@ -436,8 +436,19 @@ def chat_view(chat, uid, users):
         peer = next((users[member] for member in chat['member_ids'] if member != uid and member in users), None)
         if peer is None:
             peer = users.get(uid, {'username': '@unknown', 'name': 'Unknown'})
-        return {**chat, 'members': peers, 'messages': messages, 'title': peer['username'],
-                'avatar': peer['name'][:2].upper(), 'status': 'Личный чат'}
+        peer_u = {}
+        if peer.get('id'):
+            try:
+                peer_u = db.load_user_state(peer['id'], merge_defaults, DEFAULT_STATE).get('user', {})
+            except Exception:
+                peer_u = {}
+        disp_name = peer_u.get('name') or peer.get('name') or peer['username']
+        return {**chat, 'members': peers, 'messages': messages, 'title': disp_name,
+                'username': peer['username'],
+                'avatar': disp_name[:2].upper(),
+                'avatar_image': peer_u.get('avatar_image', ''),
+                'avatar_emoji': peer_u.get('avatar_emoji', ''),
+                'status': 'Личный чат'}
     return {**chat, 'members': peers, 'messages': messages}
 
 

@@ -995,10 +995,17 @@
       });
 
       function chatDisplayTitle(c) {
+        if (!c) return '';
         if (c.type === 'dm') {
+          if (c.title && c.title.charAt(0) !== '@') return c.title;
           return (c.members || []).find(function (m) { return m.toLowerCase() !== myUser.toLowerCase(); }) || c.title;
         }
         return c.title;
+      }
+      function chatPeerHandle(c) {
+        if (!c) return '';
+        if (c.username) return c.username;
+        return (c.members || []).find(function (m) { return m.toLowerCase() !== myUser.toLowerCase(); }) || c.title || '';
       }
 
       var profileCache = {};
@@ -1057,9 +1064,9 @@
         var title = chatDisplayTitle(cur);
         var msgs = cur.messages || [];
         var avaTxt = cur.avatar || title.replace(/^@/, '').slice(0, 2).toUpperCase();
-        var peerKey = cur.type === 'dm' ? title.replace(/^@/, '').toLowerCase() : '';
+        var peerHandle = chatPeerHandle(cur); var peerKey = cur.type === 'dm' ? peerHandle.replace(/^@/, '').toLowerCase() : '';
         var p = peerKey ? profileCache[peerKey] : null;
-        if (peerKey && !p) ensurePeerProfile(title);
+        if (peerKey && !p) ensurePeerProfile(peerHandle);
 
         var pGifts = (p && p.owned_gifts) || [];
         var displayName = (p && p.name) ? p.name : title;
@@ -1078,7 +1085,7 @@
               liked + '"><span aria-hidden="true">' + (liked ? '♥' : '♡') + '</span><span>' + likesCnt + '</span></button>' : '') +
           '</div>' +
           '<div class="tg-drawer-actions">' +
-            (cur.type === 'dm' ? '<a href="/u/' + encodeURIComponent(title.replace(/^@/, '')) + '" class="tg-drawer-action"><span aria-hidden="true">↗</span>Профиль</a>' +
+            (cur.type === 'dm' ? '<a href="/u/' + encodeURIComponent(peerHandle.replace(/^@/, '')) + '" class="tg-drawer-action"><span aria-hidden="true">↗</span>Профиль</a>' +
               '<button type="button" class="tg-drawer-action" id="dr-send-ton"><span aria-hidden="true">◇</span>Перевод TON</button>' +
               '<button type="button" class="tg-drawer-action" id="dr-send-gift"><span aria-hidden="true">✦</span>Подарить</button>' : '') +
             '<button type="button" class="tg-drawer-action" id="dr-share-asset"><span aria-hidden="true">↪</span>Поделиться</button>' +
@@ -1152,7 +1159,7 @@
           return '<button type="button" class="tg-chat-row' + (active ? ' active' : '') + '" data-id="' + esc(c.id) +
             '" aria-current="' + active + '">' +
             '<span class="tg-ava" aria-hidden="true" style="background:' + avaGradient(title) + ';">' +
-              renderAppleEmojis(avaTxt) +
+              (c.avatar_image ? '<img src="' + esc(c.avatar_image) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">' : (c.avatar_emoji ? renderAppleEmojis(c.avatar_emoji) : renderAppleEmojis(avaTxt))) +
               (c.type === 'dm' && c.status === 'online' ? '<span class="tg-ava-dot"></span>' : '') +
             '</span>' +
             '<span class="tg-chat-meta">' +
@@ -1170,8 +1177,9 @@
         if (!cur) return;
         var curTitle = chatDisplayTitle(cur);
         var curAvaTxt = cur.avatar || curTitle.replace(/^@/, '').slice(0, 2).toUpperCase();
-        var curPeer = cur.type === 'dm' ? profileCache[curTitle.replace(/^@/, '').toLowerCase()] : null;
-        if (cur.type === 'dm' && !curPeer) ensurePeerProfile(curTitle);
+        var curHandle = chatPeerHandle(cur);
+        var curPeer = cur.type === 'dm' ? profileCache[curHandle.replace(/^@/, '').toLowerCase()] : null;
+        if (cur.type === 'dm' && !curPeer) ensurePeerProfile(curHandle);
         var paneAva = document.getElementById('pane-ava');
         paneAva.style.background = avaGradient(curTitle);
         paneAva.innerHTML = peerAvatarHtml(curPeer, curAvaTxt, curTitle);
@@ -1188,7 +1196,7 @@
         var profLnk = document.getElementById('top-prof-link');
         if (profLnk) {
           profLnk.hidden = cur.type !== 'dm';
-          if (cur.type === 'dm') profLnk.href = '/u/' + encodeURIComponent(curTitle.replace(/^@/, ''));
+          if (cur.type === 'dm') profLnk.href = '/u/' + encodeURIComponent(curHandle.replace(/^@/, ''));
         }
         document.getElementById('btn-send-ton').hidden = cur.type !== 'dm';
         document.getElementById('btn-send-gift').hidden = cur.type !== 'dm';
@@ -1872,7 +1880,7 @@
                   if (!res || !res.ok) { notify((res && res.error) || 'Не удалось отправить подарок'); okBtn.disabled = false; return; }
                   close();
                   notify('🎁 Подарок отправлен!');
-                  ensurePeerProfile(chatDisplayTitle(cur), true);
+                  ensurePeerProfile(chatPeerHandle(cur), true);
                   poll();
                   setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80);
                 }).catch(function () {
