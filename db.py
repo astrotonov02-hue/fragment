@@ -112,6 +112,10 @@ _PG_LAST_PING = 0.0
 _APP_STATE_CACHE = None
 _USER_STATES_CACHE = {}
 _REG_USERS_CACHE = None
+_SESSION_CACHE = {}
+_SHARED_CHATS_CACHE = {}
+_SHARED_CHAT_BY_ID = {}
+_ISSUED_CACHE = None
 
 
 def _pg_raw():
@@ -416,6 +420,8 @@ def save_user_states(states, chat=None, game=None, music=()):
                 if row and row[0] and row[0] not in owned_phone_numbers(state):
                     conn.execute('UPDATE account_phones SET collectible_phone = NULL WHERE user_id = ?', (user_id,))
             if chat is not None:
+                _SHARED_CHAT_BY_ID.pop(chat.get('id'), None)
+                _SHARED_CHATS_CACHE.clear()
                 conn.execute(
                     'INSERT INTO shared_chats (id, payload) VALUES (?, ?) '
                     'ON CONFLICT(id) DO UPDATE SET payload = excluded.payload',
@@ -431,23 +437,35 @@ def save_user_states(states, chat=None, game=None, music=()):
 
 def shared_chats_for(user_id):
     with DB_LOCK:
-        with _connect() as conn:
-            order_col = 'c.seq DESC' if USE_PG else 'c.rowid DESC'
-            rows = conn.execute(
-                f'SELECT c.payload FROM shared_chat_members m JOIN shared_chats c ON c.id = m.chat_id '
-                f'WHERE m.user_id = ? ORDER BY {order_col}', (user_id,)
-            )
-            return [json.loads(payload) for payload, in rows]
+        cached = _SHARED_CHATS_CACHE.get(user_id)
+        if cached is None:
+            with _connect() as conn:
+                order_col = 'c.seq DESC' if USE_PG else 'c.rowid DESC'
+                rows = conn.execute(
+                    f'SELECT c.payload FROM shared_chat_members m JOIN shared_chats c ON c.id = m.chat_id '
+                    f'WHERE m.user_id = ? ORDER BY {order_col}', (user_id,)
+                )
+                cached = [payload for payload, in rows]
+                _SHARED_CHATS_CACHE[user_id] = cached
+        return [json.loads(p) for p in cached]
 
 
 def get_shared_chat(chat_id):
     with DB_LOCK:
-        with _connect() as conn:
-            row = conn.execute('SELECT payload FROM shared_chats WHERE id = ?', (chat_id,)).fetchone()
-            return json.loads(row[0]) if row else None
+        cached = _SHARED_CHAT_BY_ID.get(chat_id)
+        if cached is None:
+            with _connect() as conn:
+                row = conn.execute('SELECT payload FROM shared_chats WHERE id = ?', (chat_id,)).fetchone()
+                if not row:
+                    return None
+                cached = row[0]
+                _SHARED_CHAT_BY_ID[chat_id] = cached
+        return json.loads(cached)
 
 
 def save_shared_chat(chat):
+    _SHARED_CHAT_BY_ID.pop(chat.get('id'), None)
+    _SHARED_CHATS_CACHE.clear()
     with DB_LOCK:
         with _connect() as conn:
             conn.execute(
@@ -464,8 +482,10 @@ def save_shared_chat(chat):
 
 
 def record_issued_identifiers(entries):
+    global _ISSUED_CACHE
     if not entries:
         return
+    _ISSUED_CACHE = None
     with DB_LOCK:
         with _connect() as conn:
             sql = (
@@ -477,13 +497,16 @@ def record_issued_identifiers(entries):
 
 
 def all_issued_identifiers():
-    res = {'number': set(), 'username': set(), 'gift': set()}
+    global _ISSUED_CACHE
     with DB_LOCK:
-        with _connect() as conn:
-            for kind, key in conn.execute('SELECT kind, item_key FROM issued_identifiers'):
-                if kind in res and key:
-                    res[kind].add(key)
-    return res
+        if _ISSUED_CACHE is None:
+            res = {'number': set(), 'username': set(), 'gift': set()}
+            with _connect() as conn:
+                for kind, key in conn.execute('SELECT kind, item_key FROM issued_identifiers'):
+                    if kind in res and key:
+                        res[kind].add(key)
+            _ISSUED_CACHE = res
+        return {k: set(v) for k, v in _ISSUED_CACHE.items()}
 
 
 def registered_users():
@@ -599,14 +622,20 @@ def get_session_user(token):
     if not token:
         return None
     with DB_LOCK:
+        if token in _SESSION_CACHE:
+            u = _SESSION_CACHE[token]
+            return dict(u) if u else None
         with _connect() as conn:
             row = conn.execute(
                 'SELECT u.id, u.username, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?',
                 (token,)
             ).fetchone()
             if not row:
+                _SESSION_CACHE[token] = None
                 return None
-            return {'id': row[0], 'username': row[1], 'name': row[2]}
+            u = {'id': row[0], 'username': row[1], 'name': row[2]}
+            _SESSION_CACHE[token] = u
+            return dict(u)
 
 
 def account_age_seconds(user_id):
@@ -621,12 +650,15 @@ def account_age_seconds(user_id):
 def delete_session(token):
     if not token:
         return
+    _SESSION_CACHE.pop(token, None)
     with DB_LOCK:
         with _connect() as conn:
             conn.execute('DELETE FROM sessions WHERE token = ?', (token,))
 
 
 def delete_user_sessions(user_id):
+    for tk in [k for k, v in list(_SESSION_CACHE.items()) if v and v.get('id') == user_id]:
+        _SESSION_CACHE.pop(tk, None)
     with DB_LOCK:
         with _connect() as conn:
             conn.execute('DELETE FROM sessions WHERE user_id = ?', (user_id,))
@@ -654,6 +686,10 @@ def update_user_password(user_id, new_password):
 
 def delete_user(user_id):
     global _REG_USERS_CACHE
+    for tk in [k for k, v in list(_SESSION_CACHE.items()) if v and v.get('id') == user_id]:
+        _SESSION_CACHE.pop(tk, None)
+    _SHARED_CHATS_CACHE.clear()
+    _SHARED_CHAT_BY_ID.clear()
     _REG_USERS_CACHE = None
     _USER_STATES_CACHE.pop(user_id, None)
     with DB_LOCK:
