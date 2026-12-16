@@ -403,7 +403,7 @@
     }
     .tg-asset-pick-item:hover { background: #2d3b4d; }
 
-    #btn-send-ton[hidden] { display: none; }
+    #btn-send-ton[hidden], #btn-send-gift[hidden] { display: none; }
     @media (max-width: 1000px) {
       .tg-drawer.open { position: absolute; inset: 0 0 0 auto; z-index: 40; box-shadow: -10px 0 35px #0b101780; }
     }
@@ -441,6 +441,7 @@
       --tg-muted: #aebdcb;
       --tg-accent-light: color-mix(in srgb, var(--local-accent, #9ce7de) 38%, #b1eee4);
       --tg-column: 740px;
+      --tg-column-gutter: clamp(12px, 2vw, 24px);
       --glass-edge: var(--tg-border);
       --glass-sheet: linear-gradient(150deg, #d2e8ff0b, transparent 52%), var(--tg-panel);
       --glass-rim: inset 0 1px #cfebff0d;
@@ -482,16 +483,16 @@
     .tg-top-bar { padding-inline: 16px; }
     .tg-top-peer { flex: 0 1 auto; padding: 4px 8px 4px 4px; }
     .tg-top-sub { color: var(--tg-muted); }
-    .tg-top-actions { gap: 7px; }
+    .tg-top-actions { gap: 7px; margin-inline-start: auto; }
     .tg-pill-btn { background: #adcce215; color: #e6f4fd; border-radius: 10px; }
     .tg-pill-btn:hover { background: #adcce232; }
-    .tg-feed { padding: 20px clamp(13px, 3vw, 34px) 13px; }
+    .tg-feed { padding: 20px var(--tg-column-gutter) 13px; }
     .tg-feed-inner, .tg-compose-inner { max-width: var(--tg-column); }
     .tg-msg-row.new-grp { margin-top: 8px; }
     .tg-date-pill { background: #243543; color: #bdcfe0; box-shadow: inset 0 1px #edfaff14; }
     .tg-msg {
       border: 1px solid #b7d2e524; border-radius: 16px; padding: 9px 12px 8px;
-      font-size: 15px; line-height: 1.4; box-shadow: 0 2px 6px #050b1233;
+      font-size: 15px; font-weight: 400; line-height: 1.4; box-shadow: 0 2px 6px #050b1233;
     }
     .tg-msg.in { background: #22303c; }
     .tg-msg.out { background: #254451; border-color: #9fdbdc33; }
@@ -507,7 +508,7 @@
     .tg-ikb-btn { background: var(--glass-element); border: 1px solid #cfe7ff20; }
     .tg-ikb-btn:hover { background: #ace6e72e; }
     .tg-compose {
-      padding: 0 13px 13px; background: transparent; border: 0;
+      padding: 0 var(--tg-column-gutter) 13px; background: transparent; border: 0;
     }
     .tg-compose-inner {
       padding: 6px; border: 1px solid #b8e3f137; border-radius: 19px; gap: 6px;
@@ -519,9 +520,9 @@
     .tg-compose-field .tg-icon-btn { height: 38px; }
     .tg-input-box { font-size: 15px; }
     .tg-send { border-radius: 13px; background: var(--tg-accent-light); }
-    .tg-emoji-pop { right: max(13px, calc((100% - var(--tg-column)) / 2)); bottom: 76px; }
+    .tg-emoji-pop { right: max(var(--tg-column-gutter), calc((100% - var(--tg-column)) / 2)); bottom: 76px; }
     .tg-reply-bar {
-      width: min(var(--tg-column), calc(100% - 26px)); margin: 0 auto 6px;
+      width: min(var(--tg-column), calc(100% - 2 * var(--tg-column-gutter))); margin: 0 auto 6px;
       background: #223540e6; border: 1px solid var(--tg-border); border-radius: 12px;
     }
     .tg-drawer {
@@ -576,16 +577,15 @@
       .tg-drawer.open { visibility: visible; transform: translateX(0); transition-delay: 0s; }
     }
     @media (max-width: 680px) {
+      .fragment-glass { --tg-column-gutter: 9px; }
       .tg-app { padding: 6px; }
       .tg-left, .tg-right { border-radius: 15px; }
       .tg-left { margin: 0; }
       .tg-top-bar { padding-inline: 7px; }
       .tg-top-actions { gap: 2px; }
-      .tg-feed { padding-inline: 12px; }
-      .tg-compose { padding: 0 6px 7px; }
+      .tg-compose { padding-bottom: 7px; }
       .tg-compose-inner { gap: 3px; padding: 4px; border-radius: 15px; }
       .tg-compose-inner > .tg-icon-btn { width: 30px; }
-      .tg-reply-bar { width: calc(100% - 12px); }
       .tg-drawer, .tg-drawer.open { inset: 6px 6px 6px auto; width: min(318px, calc(100% - 12px)); }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -604,6 +604,29 @@
     @keyframes tgGiftBounce {
       0%, 100% { transform: translateY(0) scale(1); }
       50% { transform: translateY(-4px) scale(1.04); }
+    }
+    .tg-ton-center-wrap {
+      display: flex; justify-content: center; margin: 12px 0;
+    }
+    .tg-ton-card {
+      width: min(290px, 88%); border-radius: 18px; padding: 13px 16px;
+      text-align: center;
+      background: linear-gradient(155deg, rgba(24,58,92,0.72), rgba(16,28,46,0.9));
+      border: 1px solid rgba(84,178,255,0.34);
+      box-shadow: 0 10px 24px rgba(6,12,24,0.45);
+      backdrop-filter: blur(12px);
+    }
+    .tg-ton-card-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 600; color: #7ac7ff;
+      background: rgba(84,178,255,0.14); padding: 3px 9px; border-radius: 99px;
+      margin-bottom: 6px;
+    }
+    .tg-ton-card-amt { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
+    .tg-ton-card-sub { font-size: 12px; color: #a7bfd6; margin-top: 3px; }
+    .tg-msg-photo {
+      display: block; max-width: min(270px, 68vw); max-height: 300px;
+      border-radius: 12px; object-fit: cover; margin-bottom: 4px; cursor: pointer;
     }
     .tg-gift-center-wrap {
       display: flex; justify-content: center; margin: 14px 0;
@@ -747,10 +770,13 @@
         </div>
 
         <div class="tg-compose"><div class="tg-compose-inner">
-          <button type="button" id="btn-share-asset" class="tg-icon-btn" title="Поделиться активом" aria-label="Поделиться активом">
+          <input type="file" id="msg-photo-input" accept="image/*" hidden>
+          <button type="button" id="btn-share-asset" class="tg-icon-btn" title="Прикрепить фото или актив" aria-label="Прикрепить фото или актив">
             <svg viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg>
           </button>
-          <button type="button" id="btn-send-gift" class="tg-icon-btn" title="Подарить подарок" aria-label="Подарить подарок" style="font-size:18px;" hidden>🎁</button>
+          <button type="button" id="btn-send-gift" class="tg-icon-btn" title="Подарить подарок" aria-label="Подарить подарок" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3A3.5 3.5 0 0 1 11 6.5V7h2v-.5A3.5 3.5 0 1 1 16.5 10H16v2h5v9H3v-9h5v-2h-.5a3.5 3.5 0 1 1 0-7Zm0 2a1.5 1.5 0 0 0 0 3H9V6.5A1.5 1.5 0 0 0 7.5 5Zm9 0A1.5 1.5 0 0 0 15 6.5V8h1.5a1.5 1.5 0 0 0 0-3ZM10 10v2h4v-2h-4Zm-5 4v5h6v-5H5Zm8 0v5h6v-5h-6Z"/></svg>
+          </button>
           <div class="tg-compose-field">
           <div id="msg-input" class="tg-input-box" contenteditable="true" role="textbox" aria-multiline="true"
             aria-label="Сообщение" data-placeholder="Написать сообщение…"></div>
@@ -765,9 +791,9 @@
       </section>
 
       <!-- 4. Info Drawer -->
-      <aside class="tg-drawer" id="tg-drawer">
+      <aside class="tg-drawer" id="tg-drawer" aria-labelledby="tg-drawer-title" inert>
         <div class="tg-drawer-head">
-          <span>Информация</span>
+          <span id="tg-drawer-title">Детали чата</span>
           <button type="button" id="drawer-close" class="tg-icon-btn" aria-label="Закрыть информацию о чате">✕</button>
         </div>
         <div class="tg-drawer-body" id="drawer-body"></div>
@@ -1003,45 +1029,37 @@
         var p = peerKey ? profileCache[peerKey] : null;
         if (peerKey && !p) ensurePeerProfile(title);
 
-        var heroBg = (p && p.profile_bg) ? p.profile_bg : 'radial-gradient(circle at 50% 25%, rgba(10, 132, 255, 0.22), rgba(20, 30, 46, 0.72) 78%)';
-        var floatPositions = ['top:10px;left:14px;transform:rotate(-12deg);', 'top:12px;right:14px;transform:rotate(12deg);', 'top:54px;left:22px;transform:rotate(8deg);', 'top:54px;right:22px;transform:rotate(-8deg);'];
         var pGifts = (p && p.owned_gifts) || [];
-        var pinned = pGifts.filter(function (g) { return !!g.pinned; });
-        var floatList = (pinned.length ? pinned : pGifts).slice(0, 4);
-        var floatHtml = (p && p.show_floating_gifts !== false) ? floatList.map(function (g, idx) {
-          return '<img class="tg-drawer-float-gift" style="' + floatPositions[idx % floatPositions.length] + '" src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" alt="">';
-        }).join('') : '';
-
         var displayName = (p && p.name) ? p.name : title;
+        var handle = p?.username || cur.username || (cur.type === 'dm' ? title : '');
         var sub = cur.type === 'bot' ? 'Бот' : (cur.type === 'group' ? ((cur.members || []).length + ' участников') : ((p && p.status_text && p.status_text !== 'online') ? p.status_text : 'в сети'));
         var likesCnt = p ? (p.likes_count || 0) : 0;
         var liked = p ? !!p.liked_by_me : false;
 
         body.innerHTML =
-          '<div class="tg-drawer-hero" style="background:' + esc(heroBg) + ';">' +
-            floatHtml +
-            '<div class="tg-ava" style="background:' + avaGradient(title) + ';position:relative;z-index:2;border:2px solid rgba(255,255,255,0.22);">' + peerAvatarHtml(p, avaTxt, title) + '</div>' +
-            '<div style="font-size:17px;font-weight:700;color:#fff;position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;">' + esc(displayName) + premBadgeHtml(p) + '</div>' +
-            '<div style="font-size:12.5px;color:var(--tg-accent-light);position:relative;z-index:2;">' + esc(sub) + '</div>' +
-            (p ? '<button type="button" id="dr-like-prof" style="margin-top:6px;position:relative;z-index:2;background:' + (liked ? 'rgba(255,94,125,0.25)' : 'rgba(255,255,255,0.12)') + ';border:1px solid ' + (liked ? 'rgba(255,94,125,0.6)' : 'rgba(255,255,255,0.18)') + ';border-radius:14px;padding:4px 12px;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><span style="color:#ff5e7d;">' + (liked ? '❤️' : '♡') + '</span><span>' + likesCnt + '</span></button>' : '') +
+          '<div class="tg-drawer-hero"' + (p?.profile_bg ? ' style="--tg-peer-bg:' + esc(p.profile_bg) + ';"' : '') + '>' +
+            '<div class="tg-ava" style="background:' + avaGradient(title) + ';">' + peerAvatarHtml(p, avaTxt, title) + '</div>' +
+            '<div class="tg-drawer-identity"><div class="tg-drawer-name">' + esc(displayName) + premBadgeHtml(p) + '</div>' +
+              (handle && handle !== displayName ? '<span class="tg-drawer-handle">' + esc(handle) + '</span>' : '') +
+              '<span class="tg-drawer-presence">' + esc(sub) + '</span></div>' +
+            (p ? '<button type="button" id="dr-like-prof" class="tg-drawer-like" aria-label="Сердечко профиля" aria-pressed="' +
+              liked + '"><span aria-hidden="true">' + (liked ? '♥' : '♡') + '</span><span>' + likesCnt + '</span></button>' : '') +
+          '</div>' +
+          '<div class="tg-drawer-actions">' +
+            (cur.type === 'dm' ? '<a href="/u/' + encodeURIComponent(title.replace(/^@/, '')) + '" class="tg-drawer-action"><span aria-hidden="true">↗</span>Профиль</a>' +
+              '<button type="button" class="tg-drawer-action" id="dr-send-ton"><span aria-hidden="true">◇</span>Перевод TON</button>' +
+              '<button type="button" class="tg-drawer-action" id="dr-send-gift"><span aria-hidden="true">✦</span>Подарить</button>' : '') +
+            '<button type="button" class="tg-drawer-action" id="dr-share-asset"><span aria-hidden="true">↪</span>Поделиться</button>' +
           '</div>' +
           '<div class="tg-drawer-section">' +
-            (p && p.username ? '<div class="tg-drawer-row"><span>Юзернейм</span><span style="color:#54b2ff;">' + esc(p.username) + '</span></div>' : (cur.username ? '<div class="tg-drawer-row"><span>Юзернейм</span><span>' + esc(cur.username) + '</span></div>' : '')) +
-            (p && p.bio ? '<div style="font-size:12.5px;color:#d5e2ee;line-height:1.4;background:rgba(255,255,255,0.05);padding:8px 10px;border-radius:10px;">' + esc(p.bio) + '</div>' : '') +
+            (p?.bio ? '<p class="tg-drawer-bio">' + esc(p.bio) + '</p>' : '') +
             (p ? '<div class="tg-drawer-row"><span>Подарки NFT</span><span>' + pGifts.length + '</span></div>' : '') +
-            (p && pGifts.length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:2px;">' + pGifts.slice(0, 6).map(function (g) {
-              return '<img src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" title="' + esc(g.title) + '" style="width:34px;height:34px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,0.06);padding:3px;">';
+            (pGifts.length ? '<div class="tg-drawer-gifts">' + pGifts.slice(0, 6).map(function (g) {
+              return '<img src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" alt="' + esc(g.title) + '" title="' + esc(g.title) + '">';
             }).join('') + '</div>' : '') +
             '<div class="tg-drawer-row"><span>Сообщений</span><span>' + msgs.length + '</span></div>' +
-            '<div class="tg-drawer-row"><span>Ваш аккаунт</span><span>' + esc(myUser) + '</span></div>' +
           '</div>' +
-          '<div class="tg-drawer-section">' +
-            (cur.type === 'dm' ? '<a href="/u/' + esc(title.replace(/^@/, '')) + '" class="tg-pill-btn" style="justify-content:center;text-decoration:none;">Открыть профиль</a>' : '') +
-            (cur.type === 'dm' ? '<button type="button" class="tg-pill-btn" style="justify-content:center;" id="dr-send-gift">🎁 Подарить подарок</button>' : '') +
-            (cur.type === 'dm' ? '<button type="button" class="tg-pill-btn" style="justify-content:center;" id="dr-send-ton">💎 Перевести TON</button>' : '') +
-            '<button type="button" class="tg-pill-btn" style="justify-content:center;" id="dr-share-asset">Поделиться активом</button>' +
-            '<button type="button" class="tg-pill-btn" style="justify-content:center;background:rgba(235,87,87,0.16);color:#ff9a9a;" id="dr-clear-chat">Очистить историю</button>' +
-          '</div>';
+          '<button type="button" class="tg-drawer-clear" id="dr-clear-chat">Очистить историю</button>';
 
         var drLike = document.getElementById('dr-like-prof');
         if (drLike && p) {
@@ -1140,6 +1158,20 @@
         for (var i = 0; i < msgs.length; i++) {
           var m = msgs[i];
           var isMe = (m.from || '').toLowerCase() === myUser.toLowerCase();
+          if (m.type === 'ton_transfer' && m.transfer) {
+            var tf = m.transfer;
+            var tAmt = Number(tf.amount || 0).toLocaleString('ru-RU', { maximumFractionDigits: 4 });
+            var tHead = isMe ? ('Вы перевели ' + esc(tf.to || '')) : (esc(m.from_name || m.from) + ' перевёл(а) вам');
+            html += '<div class="tg-ton-center-wrap">' +
+              '<div class="tg-ton-card">' +
+                '<div class="tg-ton-card-badge">💎 Подтверждённый перевод ✓</div>' +
+                '<div class="tg-ton-card-amt">' + (isMe ? '−' : '+') + tAmt + ' TON</div>' +
+                '<div class="tg-ton-card-sub">' + tHead + '</div>' +
+                '<div style="font-size:10.5px;color:rgba(255,255,255,0.45);margin-top:6px;">' + esc(m.time || '') + '</div>' +
+              '</div>' +
+            '</div>';
+            continue;
+          }
           if (m.type === 'gift_card' && m.gift) {
             var gf = m.gift;
             var gLbl = isMe ? 'Вы подарили подарок' : (esc(m.from_name || m.from) + ' подарил(а) вам подарок');
@@ -1220,12 +1252,13 @@
                 '<button type="button" class="js-react" data-mid="' + esc(m.id) + '" data-em="👍">' + appleImgHtml('👍', 'ios-em') + '</button>' +
                 '<button type="button" class="js-react" data-mid="' + esc(m.id) + '" data-em="😂">' + appleImgHtml('😂', 'ios-em') + '</button>' +
                 '<button type="button" class="js-reply" data-txt="' + esc((m.from_name || m.from) + ': ' + m.text) + '">Ответить</button>' +
-                (isMe ? '<button type="button" class="js-edit" data-mid="' + esc(m.id) + '" data-txt="' + esc(m.text) + '">Изм.</button>' : '') +
+                (isMe && m.type !== 'ton_transfer' && m.type !== 'gift_card' && !m.image ? '<button type="button" class="js-edit" data-mid="' + esc(m.id) + '" data-txt="' + esc(m.text) + '">Изм.</button>' : '') +
                 (isMe ? '<button type="button" class="js-del" data-mid="' + esc(m.id) + '">Удал.</button>' : '') +
               '</div>' +
               (!isMe && !samePrev && cur.type === 'group' ? '<div class="tg-msg-sender">' + esc(m.from_name || m.from) + '</div>' : '') +
               (m.reply_to ? '<div class="tg-msg-reply">' + renderAppleEmojis(m.reply_to) + '</div>' : '') +
-              '<span style="white-space:pre-line;">' + renderAppleEmojis(m.text, bigEmoji) + '</span>' +
+              (m.image ? '<img class="tg-msg-photo js-photo-zoom" src="' + esc(m.image) + '" alt="Фото" loading="lazy">' : '') +
+              (m.image && m.text === '📷 Фото' ? '' : '<span style="white-space:pre-line;">' + renderAppleEmojis(m.text, bigEmoji) + '</span>') +
               cardHtml + galleryHtml + btnsHtml + rxHtml +
               '<span class="tg-msg-foot">' + (m.edited ? 'ред. ' : '') + esc(m.time) + (isMe ? ' <span class="tg-checks" aria-label="Отправлено">✓</span>' : '') + '</span>' +
             '</div>' +
@@ -1389,6 +1422,13 @@
             else if (res.state && window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state);
             poll();
             setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80);
+          });
+          return;
+        }
+        var ph = e.target.closest('.js-photo-zoom');
+        if (ph) {
+          showModal('<div style="text-align:center;"><img src="' + esc(ph.getAttribute('src')) + '" style="max-width:100%;max-height:72vh;border-radius:12px;object-fit:contain;"></div><div class="tg-modal-btns"><button type="button" class="tg-m-btn pri" id="m-ok">Закрыть</button></div>', function (box, close) {
+            box.querySelector('#m-ok').onclick = close;
           });
           return;
         }
@@ -1655,32 +1695,99 @@
         });
       });
 
-      document.getElementById('btn-share-asset').addEventListener('click', function () {
-        fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
-          var items = []
-            .concat((s.owned_gifts || []).map(function (g) { return '🎁 ' + g.title; }))
-            .concat((s.owned_numbers || []).map(function (n) { return '📱 ' + n.number; }))
-            .concat((s.owned_usernames || []).map(function (u) { return '💎 ' + u.name; }));
-          if (!items.length) { notify('В инвентаре пока нет активов'); return; }
-          showModal(
-            '<div class="tg-modal-title">Отправить актив в чат</div>' +
-            '<div class="tg-asset-pick-list">' +
-              items.map(function (it) {
-                return '<button type="button" class="tg-asset-pick-item" data-val="' + esc(it) + '">' + renderAppleEmojis(it) + '</button>';
-              }).join('') +
-            '</div>' +
-            '<div class="tg-modal-btns"><button type="button" class="tg-m-btn sec" id="m-cancel">Закрыть</button></div>',
-            function (box, close) {
-              box.querySelector('#m-cancel').onclick = close;
-              box.querySelectorAll('.tg-asset-pick-item').forEach(function (btn) {
-                btn.onclick = function () {
-                  sendText(btn.getAttribute('data-val'));
-                  close();
-                };
-              });
+      var photoInp = document.getElementById('msg-photo-input');
+      photoInp.addEventListener('change', function () {
+        var file = photoInp.files && photoInp.files[0];
+        photoInp.value = '';
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            var maxSide = 1080;
+            var w = img.width, h = img.height;
+            if (w > maxSide || h > maxSide) {
+              var scale = maxSide / Math.max(w, h);
+              w = Math.round(w * scale);
+              h = Math.round(h * scale);
             }
-          );
-        });
+            var cv = document.createElement('canvas');
+            cv.width = w; cv.height = h;
+            cv.getContext('2d').drawImage(img, 0, 0, w, h);
+            var dataUrl = cv.toDataURL('image/jpeg', 0.82);
+            if (dataUrl.length > 440000) dataUrl = cv.toDataURL('image/jpeg', 0.62);
+            showModal(
+              '<div class="tg-modal-title">Отправить фото</div>' +
+              '<div style="text-align:center;margin:8px 0;"><img src="' + esc(dataUrl) + '" style="max-width:100%;max-height:220px;border-radius:12px;object-fit:contain;"></div>' +
+              '<input type="text" id="m-photo-cap" class="tg-m-inp" placeholder="Подпись (необязательно)" maxlength="200">' +
+              '<div class="tg-modal-btns">' +
+                '<button type="button" class="tg-m-btn sec" id="m-cancel">Отмена</button>' +
+                '<button type="button" class="tg-m-btn pri" id="m-ok">Отправить</button>' +
+              '</div>',
+              function (box, close) {
+                box.querySelector('#m-cancel').onclick = close;
+                box.querySelector('#m-ok').onclick = function () {
+                  var cap = (box.querySelector('#m-photo-cap').value || '').trim();
+                  var okBtn = box.querySelector('#m-ok');
+                  okBtn.disabled = true;
+                  fetch('/api/messenger', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'send', me: myUser, chat_id: activeChatId, text: cap || '📷 Фото', image: dataUrl })
+                  }).then(function (r) { return r.json(); }).then(function (res) {
+                    if (!res || !res.ok) { notify((res && res.error) || 'Не удалось отправить фото'); okBtn.disabled = false; return; }
+                    close(); poll();
+                    setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80);
+                  }).catch(function () { okBtn.disabled = false; notify('Ошибка отправки'); });
+                };
+              }
+            );
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('btn-share-asset').addEventListener('click', function () {
+        showModal(
+          '<div class="tg-modal-title">Прикрепить в чат</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">' +
+            '<button type="button" class="tg-pill-btn" id="m-pick-photo" style="justify-content:center;padding:11px;">📷 Отправить фото с устройства</button>' +
+            '<button type="button" class="tg-pill-btn" id="m-pick-asset" style="justify-content:center;padding:11px;">💎 Поделиться активом из инвентаря</button>' +
+          '</div>' +
+          '<div class="tg-modal-btns"><button type="button" class="tg-m-btn sec" id="m-cancel">Отмена</button></div>',
+          function (box, close) {
+            box.querySelector('#m-cancel').onclick = close;
+            box.querySelector('#m-pick-photo').onclick = function () {
+              close();
+              photoInp.click();
+            };
+            box.querySelector('#m-pick-asset').onclick = function () {
+              close();
+              fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
+                var items = []
+                  .concat((s.owned_gifts || []).map(function (g) { return '🎁 ' + g.title; }))
+                  .concat((s.owned_numbers || []).map(function (n) { return '📱 ' + n.number; }))
+                  .concat((s.owned_usernames || []).map(function (u) { return '💎 ' + u.name; }));
+                if (!items.length) { notify('В инвентаре пока нет активов'); return; }
+                showModal(
+                  '<div class="tg-modal-title">Отправить актив в чат</div>' +
+                  '<div class="tg-asset-pick-list">' +
+                    items.map(function (it) {
+                      return '<button type="button" class="tg-asset-pick-item" data-val="' + esc(it) + '">' + renderAppleEmojis(it) + '</button>';
+                    }).join('') +
+                  '</div>' +
+                  '<div class="tg-modal-btns"><button type="button" class="tg-m-btn sec" id="m-cancel">Закрыть</button></div>',
+                  function (b2, c2) {
+                    b2.querySelector('#m-cancel').onclick = c2;
+                    b2.querySelectorAll('.tg-asset-pick-item').forEach(function (btn) {
+                      btn.onclick = function () { sendText(btn.getAttribute('data-val')); c2(); };
+                    });
+                  }
+                );
+              });
+            };
+          }
+        );
       });
 
       poll();

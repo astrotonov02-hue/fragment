@@ -1653,8 +1653,15 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             if action == 'send':
                 chat_id = payload.get('chat_id')
                 text = (payload.get('text') or '').strip()
-                if not text:
+                img = payload.get('image')
+                if isinstance(img, str) and img.startswith('data:image/') and len(img) <= 450000:
+                    pass
+                else:
+                    img = None
+                if not text and not img:
                     return self.send_json(400, {'ok': False, 'error': 'Empty'})
+                if not text and img:
+                    text = '📷 Фото'
                 shared = db.get_shared_chat(chat_id)
                 if shared and auth_user['id'] in shared.get('member_ids', []):
                     msg = {
@@ -1665,6 +1672,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                         'text': text,
                         'time': hhmm,
                     }
+                    if img:
+                        msg['image'] = img
                     if payload.get('reply_to'):
                         msg['reply_to'] = payload['reply_to']
                     if payload.get('card'):
@@ -1686,6 +1695,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                         }
                         if payload.get('reply_to'):
                             msg['reply_to'] = payload['reply_to']
+                        if img:
+                            msg['image'] = img
                         if payload.get('card'):
                             msg['card'] = payload['card']
                         c['messages'].append(msg)
@@ -1829,6 +1840,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 if action == 'delete_msg':
                     chat['messages'].remove(message)
                 else:
+                    if message.get('type') in ('ton_transfer', 'gift_card'):
+                        return self.send_json(403, {'ok': False, 'error': 'Системные переводы и подарки нельзя редактировать'})
                     text = (payload.get('text') or '').strip()
                     if not text:
                         return self.send_json(400, {'ok': False, 'error': 'Введите сообщение'})
@@ -2144,6 +2157,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 chat['messages'].append({
                     'id': 'm_' + uuid.uuid4().hex,
                     'from_user_id': uid, 'from': sender, 'from_name': state['user']['name'],
+                    'type': 'ton_transfer',
+                    'transfer': {'amount': amount, 'to': destination, 'from': sender, 'fee': 0.005},
                     'text': f'💎 Перевод: {amount:g} TON для {destination}', 'time': hhmm,
                 })
                 save_accounts({uid: state, recipient['id']: recipient_state}, chat=chat)
