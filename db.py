@@ -12,6 +12,13 @@ ROOT = pathlib.Path(__file__).resolve().parent
 DATA_DIR = pathlib.Path(os.environ['DATA_DIR']) if os.environ.get('DATA_DIR') else (ROOT / 'data')
 DB_FILE = DATA_DIR / 'fragment.db'
 DB_LOCK = threading.RLock()
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+if DATABASE_URL.startswith('postgres://'):
+    DATABASE_URL = 'postgresql://' + DATABASE_URL[len('postgres://'):]
+USE_PG = bool(DATABASE_URL)
+
+if USE_PG:
+    import psycopg
 
 
 def normalize_phone(value):
@@ -30,7 +37,7 @@ def owned_phone_numbers(state):
             if (phone := normalize_phone(item.get('number'))) and phone.startswith('+888')}
 
 
-def _connect():
+def _sqlite_connect():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(DB_FILE), check_same_thread=False)
     conn.execute('PRAGMA journal_mode=WAL;')
@@ -95,6 +102,180 @@ def _connect():
         )
     ''')
     return conn
+
+
+_PG_INIT_DONE = False
+_PG_CONN = None
+
+
+def _pg_raw():
+    global _PG_CONN
+    if _PG_CONN is not None and not _PG_CONN.closed:
+        try:
+            _PG_CONN.execute('SELECT 1')
+            return _PG_CONN
+        except Exception:
+            try:
+                _PG_CONN.close()
+            except Exception:
+                pass
+    dsn = DATABASE_URL
+    if 'sslmode=' not in dsn:
+        dsn += ('&' if '?' in dsn else '?') + 'sslmode=require'
+    _PG_CONN = psycopg.connect(dsn, autocommit=False)
+    return _PG_CONN
+
+
+class _PgCtx:
+    def __init__(self, raw):
+        self.raw = raw
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type:
+            try:
+                self.raw.rollback()
+            except Exception:
+                pass
+        else:
+            self.raw.commit()
+
+    def execute(self, sql, params=()):
+        sql = sql.replace('?', '%s')
+        return self.raw.execute(sql, params)
+
+    def executemany(self, sql, seq):
+        sql = sql.replace('?', '%s')
+        with self.raw.cursor() as cur:
+            cur.executemany(sql, seq)
+        return cur
+
+
+def _pg_init(raw):
+    global _PG_INIT_DONE
+    if _PG_INIT_DONE:
+        return
+    with _PgCtx(raw) as conn:
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS app_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                payload TEXT NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS tx_log (
+                id SERIAL PRIMARY KEY,
+                ts TEXT NOT NULL,
+                username TEXT NOT NULL,
+                action TEXT NOT NULL,
+                amount TEXT NOT NULL
+            )
+        ''')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS users (
+                id SERIAL PRIMARY KEY,
+                username TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (LOWER(username))')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS account_phones (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                base_phone TEXT NOT NULL UNIQUE,
+                collectible_phone TEXT UNIQUE
+            )
+        ''')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS sessions (
+                token TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS user_states (
+                user_id INTEGER PRIMARY KEY,
+                payload TEXT NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS shared_chats (
+                seq SERIAL,
+                id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL
+            )
+        ''')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS shared_chat_members (
+                user_id INTEGER NOT NULL, chat_id TEXT NOT NULL, PRIMARY KEY (user_id, chat_id)
+            )
+        ''')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS issued_identifiers (
+                kind TEXT NOT NULL,
+                item_key TEXT NOT NULL,
+                user_id INTEGER,
+                PRIMARY KEY (kind, item_key)
+            )
+        ''')
+        cnt = conn.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+        if cnt == 0 and DB_FILE.exists():
+            sq = sqlite3.connect(str(DB_FILE))
+            try:
+                for row in sq.execute('SELECT id, payload FROM app_state').fetchall():
+                    conn.execute(
+                        'INSERT INTO app_state (id, payload) VALUES (?, ?) ON CONFLICT (id) DO NOTHING',
+                        row,
+                    )
+                for row in sq.execute('SELECT id, username, name, password_hash FROM users').fetchall():
+                    conn.execute(
+                        'INSERT INTO users (id, username, name, password_hash) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+                        row,
+                    )
+                for row in sq.execute('SELECT user_id, base_phone, collectible_phone FROM account_phones').fetchall():
+                    conn.execute(
+                        'INSERT INTO account_phones (user_id, base_phone, collectible_phone) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+                        row,
+                    )
+                for row in sq.execute('SELECT user_id, payload FROM user_states').fetchall():
+                    conn.execute(
+                        'INSERT INTO user_states (user_id, payload) VALUES (?, ?) ON CONFLICT (user_id) DO NOTHING',
+                        row,
+                    )
+                for row in sq.execute('SELECT id, payload FROM shared_chats').fetchall():
+                    conn.execute(
+                        'INSERT INTO shared_chats (id, payload) VALUES (?, ?) ON CONFLICT (id) DO NOTHING',
+                        row,
+                    )
+                for row in sq.execute('SELECT user_id, chat_id FROM shared_chat_members').fetchall():
+                    conn.execute(
+                        'INSERT INTO shared_chat_members (user_id, chat_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+                        row,
+                    )
+                for row in sq.execute('SELECT kind, item_key, user_id FROM issued_identifiers').fetchall():
+                    conn.execute(
+                        'INSERT INTO issued_identifiers (kind, item_key, user_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+                        row,
+                    )
+                conn.execute("SELECT setval(pg_get_serial_sequence('users', 'id'), COALESCE((SELECT MAX(id) FROM users), 1))")
+            finally:
+                sq.close()
+    _PG_INIT_DONE = True
+
+
+def _connect():
+    if USE_PG:
+        raw = _pg_raw()
+        _pg_init(raw)
+        return _PgCtx(raw)
+    return _sqlite_connect()
 
 
 def hash_password(password):
@@ -180,18 +361,21 @@ def save_user_states(states, chat=None):
                     'ON CONFLICT(id) DO UPDATE SET payload = excluded.payload',
                     (chat['id'], json.dumps(chat, ensure_ascii=False)),
                 )
-                conn.executemany(
-                    'INSERT OR IGNORE INTO shared_chat_members (user_id, chat_id) VALUES (?, ?)',
-                    [(user_id, chat['id']) for user_id in chat['member_ids']],
+                sql_m = (
+                    'INSERT INTO shared_chat_members (user_id, chat_id) VALUES (?, ?) ON CONFLICT DO NOTHING'
+                    if USE_PG else
+                    'INSERT OR IGNORE INTO shared_chat_members (user_id, chat_id) VALUES (?, ?)'
                 )
+                conn.executemany(sql_m, [(user_id, chat['id']) for user_id in chat['member_ids']])
 
 
 def shared_chats_for(user_id):
     with DB_LOCK:
         with _connect() as conn:
+            order_col = 'c.seq DESC' if USE_PG else 'c.rowid DESC'
             rows = conn.execute(
-                'SELECT c.payload FROM shared_chat_members m JOIN shared_chats c ON c.id = m.chat_id '
-                'WHERE m.user_id = ? ORDER BY c.rowid DESC', (user_id,)
+                f'SELECT c.payload FROM shared_chat_members m JOIN shared_chats c ON c.id = m.chat_id '
+                f'WHERE m.user_id = ? ORDER BY {order_col}', (user_id,)
             )
             return [json.loads(payload) for payload, in rows]
 
@@ -211,10 +395,12 @@ def save_shared_chat(chat):
                 'ON CONFLICT(id) DO UPDATE SET payload = excluded.payload',
                 (chat['id'], json.dumps(chat, ensure_ascii=False)),
             )
-            conn.executemany(
-                'INSERT OR IGNORE INTO shared_chat_members (user_id, chat_id) VALUES (?, ?)',
-                [(user_id, chat['id']) for user_id in chat.get('member_ids', [])],
+            sql_m = (
+                'INSERT INTO shared_chat_members (user_id, chat_id) VALUES (?, ?) ON CONFLICT DO NOTHING'
+                if USE_PG else
+                'INSERT OR IGNORE INTO shared_chat_members (user_id, chat_id) VALUES (?, ?)'
             )
+            conn.executemany(sql_m, [(user_id, chat['id']) for user_id in chat.get('member_ids', [])])
 
 
 def record_issued_identifiers(entries):
@@ -222,10 +408,12 @@ def record_issued_identifiers(entries):
         return
     with DB_LOCK:
         with _connect() as conn:
-            conn.executemany(
-                'INSERT OR IGNORE INTO issued_identifiers (kind, item_key, user_id) VALUES (?, ?, ?)',
-                entries,
+            sql = (
+                'INSERT INTO issued_identifiers (kind, item_key, user_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING'
+                if USE_PG else
+                'INSERT OR IGNORE INTO issued_identifiers (kind, item_key, user_id) VALUES (?, ?, ?)'
             )
+            conn.executemany(sql, entries)
 
 
 def all_issued_identifiers():
@@ -271,8 +459,13 @@ def bind_base_phone(user_id, phone):
 def select_login_phone(user_id, phone):
     with DB_LOCK:
         with _connect() as conn:
+            if phone is not None and conn.execute(
+                'SELECT 1 FROM account_phones WHERE collectible_phone = ? AND user_id != ?',
+                (phone, user_id),
+            ).fetchone():
+                return False
             return bool(conn.execute(
-                'UPDATE OR IGNORE account_phones SET collectible_phone = ? WHERE user_id = ?',
+                'UPDATE account_phones SET collectible_phone = ? WHERE user_id = ?',
                 (phone, user_id),
             ).rowcount)
 
@@ -284,11 +477,17 @@ def create_user(username, name, password, initial_state, phone):
         with _connect() as conn:
             if conn.execute('SELECT 1 FROM account_phones WHERE base_phone = ?', (phone,)).fetchone():
                 return None
-            cur = conn.execute(
-                'INSERT INTO users (username, name, password_hash) VALUES (?, ?, ?)',
-                (username, name, pw_hash)
-            )
-            uid = cur.lastrowid
+            if USE_PG:
+                uid = conn.execute(
+                    'INSERT INTO users (username, name, password_hash) VALUES (?, ?, ?) RETURNING id',
+                    (username, name, pw_hash)
+                ).fetchone()[0]
+            else:
+                cur = conn.execute(
+                    'INSERT INTO users (username, name, password_hash) VALUES (?, ?, ?)',
+                    (username, name, pw_hash)
+                )
+                uid = cur.lastrowid
             conn.execute('INSERT INTO account_phones (user_id, base_phone) VALUES (?, ?)', (uid, phone))
             conn.execute(
                 'INSERT INTO user_states (user_id, payload) VALUES (?, ?)',
@@ -305,10 +504,11 @@ def authenticate_user(phone, password, *, legacy_username=None):
     with DB_LOCK:
         with _connect() as conn:
             if legacy_username:
+                where_u = 'LOWER(u.username) = LOWER(?)' if USE_PG else 'u.username = ? COLLATE NOCASE'
                 row = conn.execute(
-                    'SELECT u.id, u.username, u.name, u.password_hash FROM users u '
-                    'LEFT JOIN account_phones p ON u.id = p.user_id '
-                    'WHERE u.username = ? COLLATE NOCASE AND p.user_id IS NULL',
+                    f'SELECT u.id, u.username, u.name, u.password_hash FROM users u '
+                    f'LEFT JOIN account_phones p ON u.id = p.user_id '
+                    f'WHERE {where_u} AND p.user_id IS NULL',
                     (legacy_username,),
                 ).fetchone()
             else:
