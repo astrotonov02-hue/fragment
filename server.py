@@ -662,6 +662,47 @@ def asset_title(item):
     return item.get('title') or item.get('number') or item.get('name')
 
 
+RARE_NFT_USERNAMES = [
+    '@a', '@x', '@z', '@q', '@v', '@k', '@m', '@ai', '@tg', '@gm', '@gn', '@ton', '@vip', '@ceo', '@god', '@dev',
+    '@btc', '@eth', '@sol', '@nft', '@lux', '@zen', '@ace', '@neo', '@max', '@pro', '@red', '@ice', '@sky', '@fox',
+    '@cat', '@dog', '@win', '@top', '@hot', '@raw', '@bit', '@pay', '@gem', '@orb', '@arc', '@ash', '@dex', '@dao',
+    '@bot', '@app', '@web', '@net', '@lab', '@hub', '@box', '@key', '@eye', '@sun', '@ray', '@air', '@bio', '@ego',
+    '@era', '@fan', '@fly', '@fun', '@gas', '@gpu', '@joy', '@law', '@mad', '@man', '@mix', '@mod', '@new', '@now',
+    '@odd', '@old', '@one', '@owl', '@pet', '@pop', '@pub', '@run', '@sea', '@set', '@sin', '@six', '@ten', '@two',
+    '@use', '@van', '@war', '@way', '@who', '@why', '@yes', '@you', '@zero', '@void', '@null', '@onyx', '@apex', '@aura',
+    '@nova', '@star', '@moon', '@mars', '@zeus', '@odin', '@thor', '@loki', '@ares', '@hades', '@atlas', '@titan',
+    '@omega', '@alpha', '@sigma', '@delta', '@theta', '@prime', '@elite', '@royal', '@crown', '@ghost', '@shadow',
+    '@phantom', '@blade', '@viper', '@cobra', '@tiger', '@wolf', '@hawk', '@eagle', '@dragon', '@phoenix', '@hydra',
+    '@kraken', '@cyber', '@pixel', '@glitch', '@vapor', '@astro', '@orbit', '@pulse', '@spark', '@flash', '@storm',
+    '@frost', '@blaze', '@flame', '@inferno', '@venom', '@toxic', '@savage', '@rebel', '@rogue', '@saint', '@devil',
+    '@angel', '@demon', '@magic', '@mystic', '@crypto', '@whale', '@bull', '@bear', '@hodl', '@wagmi', '@degen',
+    '@rekt', '@pump', '@mint', '@drop', '@rare', '@epic', '@myth', '@gold', '@silver', '@diamond', '@ruby', '@emerald',
+    '@sapphire', '@pearl', '@jade', '@amber', '@coral', '@ivory', '@ebony', '@cobalt', '@crimson', '@scarlet', '@violet',
+    '@indigo', '@cyan', '@azure', '@teal', '@lime', '@neon', '@laser', '@prism', '@nexus', '@vortex', '@matrix',
+    '@vector', '@vertex', '@zenith', '@summit', '@peak', '@quest', '@loot', '@boss', '@hero', '@knight', '@ninja',
+    '@samurai', '@ronin', '@shogun', '@sensei', '@hacker', '@coder', '@rich', '@cash', '@bank', '@vault', '@safe',
+    '@trust', '@pure', '@true', '@real', '@just', '@only', '@ever', '@more', '@best', '@fast', '@high', '@deep',
+    '@dark', '@cold', '@wild', '@free', '@open', '@live', '@play', '@game', '@meta', '@omni', '@hyper', '@ultra',
+    '@super', '@mega', '@giga', '@tera', '@nano', '@pico', '@core', '@node', '@link', '@sync', '@warp', '@flux',
+    '@rift', '@halo', '@echo', '@wave', '@tide', '@wind', '@rain', '@snow', '@bolt', '@volt', '@watt', '@atom',
+    '@ion', '@quark', '@boson', '@photon', '@luna', '@solis', '@terra', '@gaia', '@chronos', '@cosmos', '@nebula',
+    '@quasar', '@pulsar', '@comet', '@meteor', '@pluto', '@saturn', '@jupiter', '@venus', '@mercury', '@neptune',
+    '@orion', '@lyra', '@draco', '@vega', '@sirius', '@rigel', '@altair', '@polaris', '@krypton', '@argon', '@xenon',
+    '@chrome', '@bronze', '@obsidian', '@cipher', '@durov', '@fomo', '@moonboy', '@pepe', '@frog', '@shiba', '@doge', '@lambo'
+]
+
+
+def pick_rare_nft_username(taken_unames):
+    pool = [u for u in RARE_NFT_USERNAMES if u.lower() not in taken_unames]
+    if pool:
+        return random.choice(pool)
+    c1, v1 = 'bcdfghjklmnprstvwxz', 'aeiouy'
+    while True:
+        cand = '@' + random.choice(c1) + random.choice(v1) + random.choice(c1) + random.choice(v1)
+        if cand.lower() not in taken_unames:
+            return cand
+
+
 def new_upgrade_target(kind, taken, value, previous_slug=None):
     taken_gifts, taken_nums, taken_unames = taken
     if kind == 'number':
@@ -670,10 +711,8 @@ def new_upgrade_target(kind, taken, value, previous_slug=None):
             if item_key(kind, title) not in taken_nums:
                 return {'title': title, 'thumb': '/img/case-reward-number.png'}
     if kind == 'username':
-        while True:
-            title = '@up' + uuid.uuid4().hex[:8]
-            if title.lower() not in taken_unames:
-                return {'title': title, 'thumb': '/img/case-reward-username.png'}
+        title = pick_rare_nft_username(taken_unames)
+        return {'title': title, 'thumb': '/img/case-reward-username.png'}
     available = [slug for slug in list_gift_slugs() if GIFT_FLOORS.get(slug, 0) >= value]
     if not available:
         return None
@@ -2883,14 +2922,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     drop = {'kind': 'number', 'title': num, 'rarity': rarity, 'price': val, 'backdrop': random.choice(GIFT_BACKDROPS), 'thumb': ''}
                     state['owned_numbers'].insert(0, {'number': num, 'price': val, 'acquired_at': now, 'source': f'Case ({rarity})'})
                 elif drop_kind == 'username':
-                    pool_names = [u for u in ['@void', '@null', '@zero', '@ton', '@a', '@god', '@king', '@ghost', '@apex', '@obsidian', '@onyx', '@cipher'] if u.lower() not in taken_unames]
-                    if pool_names:
-                        uname = random.choice(pool_names)
-                    else:
-                        while True:
-                            uname = '@tag' + uuid.uuid4().hex[:8]
-                            if uname.lower() not in taken_unames:
-                                break
+                    uname = pick_rare_nft_username(taken_unames)
                     taken_unames.add(uname.lower())
                     drop = {'kind': 'username', 'title': uname, 'rarity': rarity, 'price': val, 'backdrop': random.choice(GIFT_BACKDROPS), 'thumb': ''}
                     state['owned_usernames'].insert(0, {'name': uname, 'address': uname.lstrip('@') + '.t.me', 'price': val, 'acquired_at': now, 'source': f'Case ({rarity})'})
