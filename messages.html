@@ -432,65 +432,164 @@
       .tg-app *, .tg-app *::before, .tg-app *::after { transition: none; }
     }
     .fragment-glass {
-      --tg-panel: #202b42bc;
-      --tg-panel-hover: #c1e1ff22;
-      --tg-input: #101a2b70;
-      --tg-border: var(--glass-edge);
-      --tg-muted: var(--glass-muted);
-      --tg-accent-light: var(--glass-accent);
+      --tg-bg: #101820;
+      --tg-panel: #17232ddf;
+      --tg-panel-hover: #afccdf12;
+      --tg-active: #273c48;
+      --tg-input: #0e1821a8;
+      --tg-border: #b7d2e527;
+      --tg-muted: #aebdcb;
+      --tg-accent-light: color-mix(in srgb, var(--local-accent, #9ce7de) 38%, #b1eee4);
+      --tg-column: 740px;
+      --glass-edge: var(--tg-border);
+      --glass-sheet: linear-gradient(150deg, #d2e8ff0b, transparent 52%), var(--tg-panel);
+      --glass-rim: inset 0 1px #cfebff0d;
+      --glass-element: #a2c6e417;
+      --glass-scene: radial-gradient(ellipse at 12% 0%, #233d49 0%, transparent 52%), #0d151c;
     }
-    .tg-titlebar { background: #19253bb0; backdrop-filter: blur(20px) saturate(140%); }
-    .tg-titlebar .tg-profile-link { background: #a7ebed22; border-radius: 999px; }
-    .tg-app { gap: 12px; padding: 12px; background: transparent; }
-    .tg-left, .tg-right { border-radius: 24px; overflow: hidden; }
-    .tg-left { width: clamp(264px, 28vw, 350px); }
-    .tg-side-title h1 { font: 700 23px/1.1 ProductSans, Roboto, sans-serif; }
-    .tg-search, .tg-compose-field { border-radius: 14px; }
-    .tg-search:focus { background: #17233c95; }
-    .tg-chat-list { padding: 8px; }
-    .tg-chat-row { min-height: 65px; padding: 9px 10px; border: 1px solid transparent; border-radius: 15px; }
+    .tg-titlebar { height: 48px; background: #101a24bf; backdrop-filter: blur(18px); }
+    .tg-titlebar .tg-profile-link {
+      padding: 5px 13px; background: #a3d8d719; border: 1px solid #b1e6e137; border-radius: 999px;
+    }
+    .tg-app { padding: 11px; background: transparent; }
+    .tg-left, .tg-right { border-radius: 19px; overflow: hidden; }
+    .tg-left { width: clamp(258px, 25vw, 322px); margin-inline-end: 11px; }
+    .tg-side-title { padding: 15px 13px 5px 16px; }
+    .tg-side-title h1 { font: 700 23px/1.15 ProductSans, Roboto, sans-serif; }
+    .tg-left-head { padding: 8px 13px 9px; }
+    .tg-search { border-radius: 12px; }
+    .tg-search:focus { background: #172835; border-color: var(--tg-accent-light); }
+    .tg-folders { gap: 2px; margin: 0 12px 4px; padding: 3px; border: 0; border-radius: 11px; background: #0e1821a8; }
+    .tg-folder-btn { padding: 7px 3px; border: 0; border-radius: 8px; }
+    .tg-folder-btn.active { background: #abcdd921; color: #eefffe; }
+    .tg-chat-list { padding: 5px 7px; }
+    .tg-chat-row { min-height: 64px; padding: 8px; border: 1px solid transparent; border-radius: 12px; }
     .tg-chat-row.active {
-      background: linear-gradient(118deg, #a7ebed37, #b5c5fd18);
-      border-color: #bfefee51; box-shadow: inset 0 1px #eaffff26;
+      background: #a7e4dc1d; border-color: #a4d5df38;
     }
-    .tg-chat-row.active .tg-ava-dot { border-color: #526882; }
+    .tg-chat-row.active .tg-ava-dot { border-color: var(--tg-active); }
+    .tg-chat-row .tg-ava { width: 43px; height: 43px; }
+    .tg-chat-prev { margin-top: 3px; }
+    .tg-account-bar { padding: 8px; background: #0e182146; }
     .fragment-glass .tg-right {
-      background: radial-gradient(ellipse at 97% 88%, color-mix(in srgb, var(--local-theme-light, #508c9b) 42%, transparent), transparent 62%),
-        radial-gradient(ellipse at 76% 7%, color-mix(in srgb, var(--local-theme-glow, #9771af) 44%, transparent), transparent 50%), #17203465;
+      background-color: #111a23;
+      background-image: radial-gradient(ellipse at 53% 0%, #253d4959, transparent 67%),
+        radial-gradient(circle, #bfe0ef12 .75px, transparent 1px);
+      background-size: auto, 21px 21px;
+      box-shadow: inset 0 1px #dceeff0d;
     }
-    .tg-top-bar, .tg-inchat-search, .tg-reply-bar { background: #26355274; backdrop-filter: blur(16px); }
-    .tg-feed { padding-inline: clamp(14px, 3vw, 46px); }
-    .tg-feed-inner, .tg-compose-inner { max-width: 1080px; }
+    .tg-top-bar, .tg-inchat-search { background: #18262fdc; backdrop-filter: blur(15px); }
+    .tg-top-bar { padding-inline: 16px; }
+    .tg-top-peer { flex: 0 1 auto; padding: 4px 8px 4px 4px; }
+    .tg-top-sub { color: var(--tg-muted); }
+    .tg-top-actions { gap: 7px; }
+    .tg-pill-btn { background: #adcce215; color: #e6f4fd; border-radius: 10px; }
+    .tg-pill-btn:hover { background: #adcce232; }
+    .tg-feed { padding: 20px clamp(13px, 3vw, 34px) 13px; }
+    .tg-feed-inner, .tg-compose-inner { max-width: var(--tg-column); }
+    .tg-msg-row.new-grp { margin-top: 8px; }
+    .tg-date-pill { background: #243543; color: #bdcfe0; box-shadow: inset 0 1px #edfaff14; }
     .tg-msg {
-      border: 1px solid #d7edff2e; border-radius: 17px;
-      box-shadow: inset 0 1px #ecf8ff20, 0 6px 16px #0f172b33;
+      border: 1px solid #b7d2e524; border-radius: 16px; padding: 9px 12px 8px;
+      font-size: 15px; line-height: 1.4; box-shadow: 0 2px 6px #050b1233;
     }
-    .tg-msg.in { background: linear-gradient(145deg, #9fb3d324, #6679a117), #26344c94; }
-    .tg-msg.out { background: linear-gradient(145deg, #a6cfff42, #9adfe52c), #253e5ab0; }
-    .tg-msg.out.tail { border-bottom-right-radius: 7px; }
-    .tg-msg.in.tail { border-bottom-left-radius: 7px; }
+    .tg-msg.in { background: #22303c; }
+    .tg-msg.out { background: #254451; border-color: #9fdbdc33; }
+    .tg-msg.out.tail { border-bottom-right-radius: 5px; }
+    .tg-msg.in.tail { border-bottom-left-radius: 5px; }
+    .tg-msg-reply { background: #d3ecf313; border-radius: 6px; margin-bottom: 6px; }
+    .tg-msg-foot { color: #b8c6d1; }
     .tg-msg-tail { display: none; }
     .tg-msg-actions, .tg-emoji-pop, .tg-modal {
-      background: #263650ee; border-color: var(--glass-edge); backdrop-filter: blur(18px);
+      background: #22323ef5; border-color: var(--tg-border); backdrop-filter: blur(18px);
     }
     .tg-msg.emoji-only { border-color: transparent; }
     .tg-ikb-btn { background: var(--glass-element); border: 1px solid #cfe7ff20; }
-    .tg-ikb-btn:hover { background: #a4d5e549; }
+    .tg-ikb-btn:hover { background: #ace6e72e; }
     .tg-compose {
-      margin: 0 9px 9px; padding: 7px; border: 1px solid var(--glass-edge); border-radius: 18px;
-      background: #26355299; box-shadow: inset 0 1px #eef9ff26; backdrop-filter: blur(14px);
+      padding: 0 13px 13px; background: transparent; border: 0;
     }
-    .tg-compose-field { background: #14213a79; }
-    .tg-send { border-radius: 13px; }
-    .tg-drawer { border: 0; border-radius: 22px; background: #273951ee; }
-    .tg-drawer.open { border: 1px solid var(--glass-edge); }
+    .tg-compose-inner {
+      padding: 6px; border: 1px solid #b8e3f137; border-radius: 19px; gap: 6px;
+      background: #223540e6; box-shadow: inset 0 1px #e1f4ff20, 0 6px 16px #080f185b;
+      backdrop-filter: blur(15px);
+    }
+    .tg-compose-inner > .tg-icon-btn { height: 40px; }
+    .tg-compose-field { background: #101d2699; border-radius: 13px; }
+    .tg-compose-field .tg-icon-btn { height: 38px; }
+    .tg-input-box { font-size: 15px; }
+    .tg-send { border-radius: 13px; background: var(--tg-accent-light); }
+    .tg-emoji-pop { right: max(13px, calc((100% - var(--tg-column)) / 2)); bottom: 76px; }
+    .tg-reply-bar {
+      width: min(var(--tg-column), calc(100% - 26px)); margin: 0 auto 6px;
+      background: #223540e6; border: 1px solid var(--tg-border); border-radius: 12px;
+    }
+    .tg-drawer {
+      --tg-drawer-width: 318px;
+      border: 0; border-radius: 19px; background: #192731;
+      opacity: 0; transition: width 230ms ease, margin 230ms ease, opacity 180ms ease;
+    }
+    .tg-drawer.open { width: var(--tg-drawer-width); margin-inline-start: 11px; opacity: 1; border: 1px solid var(--tg-border); }
+    .tg-drawer-head { height: 54px; }
+    .tg-drawer-body { width: var(--tg-drawer-width); max-width: 100%; padding: 13px; }
+    .tg-drawer-hero {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center;
+      text-align: left; padding: 12px; border: 1px solid var(--tg-border); border-radius: 13px;
+      background: linear-gradient(110deg, #162631e0, #1c303dc4), var(--tg-peer-bg, #223947);
+    }
+    .tg-drawer-hero .tg-ava { width: 48px; height: 48px; font-size: 17px; }
+    .tg-drawer-identity { min-width: 0; }
+    .tg-drawer-name { font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+    .tg-drawer-handle, .tg-drawer-presence { display: block; font-size: 12px; color: var(--tg-muted); overflow-wrap: anywhere; }
+    .tg-drawer-handle { margin-top: 2px; color: var(--tg-accent-light); }
+    .tg-drawer-like {
+      display: inline-flex; gap: 4px; align-items: center; padding: 5px 7px; border-radius: 8px;
+      background: #eeb1be16; border: 1px solid #eeb1be35; color: #ffb9c9; font-size: 12px;
+    }
+    .tg-drawer-like[aria-pressed=true] { background: #ff78913b; color: #ffd1de; }
+    .tg-drawer-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding: 13px 0; }
+    .tg-drawer-action {
+      display: flex; align-items: center; gap: 6px; min-height: 39px; min-width: 0; padding: 6px 8px;
+      background: #a6cede15; border: 1px solid #a6cede22; border-radius: 9px;
+      color: #eaf3f9; font-size: 12px; font-weight: 600; text-align: left; line-height: 1.2;
+    }
+    .tg-drawer-action:hover { background: #ace6e729; color: #fff; text-decoration: none; }
+    .tg-drawer-action span { color: var(--tg-accent-light); flex: 0 0 14px; text-align: center; font-size: 15px; }
+    .tg-drawer-section { padding: 13px 0; border-top: 1px solid var(--tg-border); border-bottom: 0; }
+    .tg-drawer-bio { margin: 0; color: #d5e1ea; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+    .tg-drawer-gifts { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tg-drawer-gifts img { width: 38px; height: 38px; padding: 4px; object-fit: contain; border-radius: 8px; background: #abcfe017; }
+    .tg-drawer-clear {
+      margin-top: 9px; padding: 6px 8px; background: none; border: 0; border-radius: 7px;
+      color: #ffaeb5; font-size: 12px; text-align: left;
+    }
+    .tg-drawer-clear:hover { background: #ec84941e; }
+    @media (max-width: 1000px) {
+      .tg-drawer, .tg-drawer.open {
+        position: absolute; inset: 11px 11px 11px auto; z-index: 40; width: min(318px, calc(100% - 22px));
+        margin: 0; box-shadow: -12px 0 32px #080f1890;
+      }
+      .tg-drawer {
+        visibility: hidden; transform: translateX(calc(100% + 13px));
+        transition: transform 230ms ease, opacity 200ms ease, visibility 0s linear 230ms;
+      }
+      .tg-drawer.open { visibility: visible; transform: translateX(0); transition-delay: 0s; }
+    }
     @media (max-width: 680px) {
-      .tg-app { gap: 0; padding: 6px; }
-      .tg-left, .tg-right { border-radius: 18px; }
-      .tg-compose { margin: 0 5px 5px; }
+      .tg-app { padding: 6px; }
+      .tg-left, .tg-right { border-radius: 15px; }
+      .tg-left { margin: 0; }
+      .tg-top-bar { padding-inline: 7px; }
+      .tg-top-actions { gap: 2px; }
+      .tg-feed { padding-inline: 12px; }
+      .tg-compose { padding: 0 6px 7px; }
+      .tg-compose-inner { gap: 3px; padding: 4px; border-radius: 15px; }
+      .tg-compose-inner > .tg-icon-btn { width: 30px; }
+      .tg-reply-bar { width: calc(100% - 12px); }
+      .tg-drawer, .tg-drawer.open { inset: 6px 6px 6px auto; width: min(318px, calc(100% - 12px)); }
     }
-    @media (max-width: 680px) and (prefers-reduced-motion: reduce) {
-      .tg-app .tg-left, .tg-app .tg-right { transition: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .tg-app .tg-left, .tg-app .tg-right, .tg-app .tg-drawer { transition: none; }
     }
     @keyframes tgEmojiFloat {
       0%, 100% { transform: translateY(3px) scale(1); }
@@ -543,14 +642,6 @@
       color: #88cbff; font-size: 12px; font-weight: 600; text-decoration: none;
     }
     .tg-gift-center-btn:hover { background: rgba(84,178,255,0.3); color: #fff; }
-    .tg-drawer-hero {
-      position: relative; overflow: hidden; border-radius: 18px; padding: 18px 12px 14px;
-      margin-bottom: 4px; border: 1px solid rgba(255,255,255,0.12);
-    }
-    .tg-drawer-float-gift {
-      position: absolute; width: 22px; height: 22px; object-fit: contain; opacity: 0.9;
-      pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
-    }
     .tg-gift-pick-grid {
       display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
       max-height: 250px; overflow-y: auto; margin: 10px 0 6px;
@@ -963,7 +1054,7 @@
                 p.liked_by_me = res.liked;
                 p.likes_count = res.likes_count;
                 renderDrawer(cur);
-                showToast(res.liked ? '❤️ Сердечко поставлено!' : 'Сердечко убрано');
+                notify(res.liked ? '❤️ Сердечко поставлено!' : 'Сердечко убрано');
               }
             });
           };
@@ -1504,45 +1595,63 @@
         var cur = dataCache && dataCache.chats.find(function (c) { return c.id === activeChatId; });
         if (!cur || cur.type !== 'dm') return;
         fetch('/api/state').then(function (r) { return r.json(); }).then(function (st) {
-          var gifts = (st && st.owned_gifts) || [];
-          if (!gifts.length) { showToast('У вас нет NFT-подарков в инвентаре'); return; }
-          var selectedIdx = 0;
-          window.LocalFragmentForm({
-            title: 'Подарить NFT-подарок',
-            subtitle: 'Получатель: ' + chatDisplayTitle(cur),
-            okText: 'Отправить подарок',
-            fields: [
-              { id: 'comment', label: 'Подпись к подарку (необязательно)', placeholder: 'С днём рождения!' }
-            ]
-          }).then(function (vals) {
-            if (!vals) return;
-            fetch('/api/messenger', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'send_gift', chat_id: cur.id, gift_idx: selectedIdx, comment: vals.comment || '' })
-            }).then(function (r) { return r.json(); }).then(function (res) {
-              if (!res || !res.ok) { showToast((res && res.error) || 'Не удалось отправить подарок'); return; }
-              showToast('🎁 Подарок отправлен!');
-              ensurePeerProfile(chatDisplayTitle(cur), true);
-              load();
-            });
+          var nftGifts = (st && st.owned_gifts) || [];
+          var regGifts = (st && st.regular_gifts) || [];
+          var allChoices = [];
+          nftGifts.forEach(function (g, idx) {
+            allChoices.push({ bucket: 'owned_gifts', idx: idx, title: g.title || 'NFT Gift', thumb: g.thumb || '/img/fragment_icon.svg' });
           });
-          var subEl = document.querySelector('.lf-md-sub');
-          if (subEl) {
-            var gridHtml = '<div class="tg-gift-pick-grid">' + gifts.map(function (g, idx) {
-              return '<button type="button" class="tg-gift-pick-item' + (idx === 0 ? ' selected' : '') + '" data-gidx="' + idx + '">' +
-                '<img src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" alt="">' +
-                '<span>' + esc(g.title) + '</span>' +
+          regGifts.forEach(function (g, idx) {
+            allChoices.push({ bucket: 'regular_gifts', idx: idx, title: g.title || g.slug || 'Gift', thumb: g.thumb || '/img/fragment_icon.svg' });
+          });
+          if (!allChoices.length) { notify('У вас нет подарков в инвентаре'); return; }
+          var selectedPos = 0;
+          showModal(
+            '<div class="tg-modal-title">Подарить подарок</div>' +
+            '<div style="font-size:12.5px;color:var(--tg-muted);margin-bottom:6px;">Получатель: ' + esc(chatDisplayTitle(cur)) + '</div>' +
+            '<div class="tg-gift-pick-grid">' + allChoices.map(function (c, pos) {
+              return '<button type="button" class="tg-gift-pick-item' + (pos === 0 ? ' selected' : '') + '" data-pos="' + pos + '">' +
+                '<img src="' + esc(c.thumb) + '" alt="">' +
+                '<span>' + esc(c.title) + '</span>' +
               '</button>';
-            }).join('') + '</div>';
-            subEl.insertAdjacentHTML('afterend', gridHtml);
-            document.querySelectorAll('.tg-gift-pick-item').forEach(function (btn) {
-              btn.addEventListener('click', function () {
-                document.querySelectorAll('.tg-gift-pick-item').forEach(function (b) { b.classList.remove('selected'); });
-                btn.classList.add('selected');
-                selectedIdx = parseInt(btn.getAttribute('data-gidx'), 10);
+            }).join('') + '</div>' +
+            '<input type="text" id="m-gift-comment" class="tg-m-inp" placeholder="Подпись к подарку (необязательно)" maxlength="120" style="margin-top:8px;">' +
+            '<div class="tg-modal-btns">' +
+              '<button type="button" class="tg-m-btn sec" id="m-cancel">Отмена</button>' +
+              '<button type="button" class="tg-m-btn pri" id="m-ok">Отправить подарок</button>' +
+            '</div>',
+            function (box, close) {
+              box.querySelectorAll('.tg-gift-pick-item').forEach(function (btn) {
+                btn.onclick = function () {
+                  box.querySelectorAll('.tg-gift-pick-item').forEach(function (b) { b.classList.remove('selected'); });
+                  btn.classList.add('selected');
+                  selectedPos = parseInt(btn.getAttribute('data-pos'), 10);
+                };
               });
-            });
-          }
+              box.querySelector('#m-cancel').onclick = close;
+              box.querySelector('#m-ok').onclick = function () {
+                var chosen = allChoices[selectedPos];
+                if (!chosen) return;
+                var comment = (box.querySelector('#m-gift-comment').value || '').trim();
+                var okBtn = box.querySelector('#m-ok');
+                okBtn.disabled = true;
+                fetch('/api/messenger', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'send_gift', chat_id: cur.id, bucket: chosen.bucket, gift_idx: chosen.idx, comment: comment })
+                }).then(function (r) { return r.json(); }).then(function (res) {
+                  if (!res || !res.ok) { notify((res && res.error) || 'Не удалось отправить подарок'); okBtn.disabled = false; return; }
+                  close();
+                  notify('🎁 Подарок отправлен!');
+                  ensurePeerProfile(chatDisplayTitle(cur), true);
+                  poll();
+                  setTimeout(function () { document.getElementById('tg-feed').scrollTop = 999999; }, 80);
+                }).catch(function () {
+                  okBtn.disabled = false;
+                  notify('Ошибка соединения');
+                });
+              };
+            }
+          );
         });
       });
 

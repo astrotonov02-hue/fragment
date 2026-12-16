@@ -1696,6 +1696,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             if action == 'send_gift':
                 chat_id = payload.get('chat_id')
                 gift_idx = payload.get('gift_idx')
+                bucket = payload.get('bucket') or 'owned_gifts'
                 comment = (payload.get('comment') or '').strip()[:120]
                 shared = db.get_shared_chat(chat_id)
                 if not shared or auth_user['id'] not in shared.get('member_ids', []) or shared.get('type') != 'dm':
@@ -1707,27 +1708,37 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 rec_state = db.load_user_state(rec_id)
                 if not rec_state:
                     return self.send_json(404, {'ok': False, 'error': 'Профиль получателя не найден'})
-                owned_gifts = state.get('owned_gifts', [])
                 try:
                     g_idx = int(gift_idx)
                 except (TypeError, ValueError):
                     return self.send_json(400, {'ok': False, 'error': 'Выберите подарок'})
-                if g_idx < 0 or g_idx >= len(owned_gifts):
-                    return self.send_json(400, {'ok': False, 'error': 'Подарок не найден в инвентаре'})
-                gift = dict(owned_gifts.pop(g_idx))
-                gift['pinned'] = False
-                gift['source'] = f"Подарок от {state['user']['username']}"
-                rec_state.setdefault('owned_gifts', []).insert(0, gift)
-                save_state(state)
-                db.save_user_state(rec_id, rec_state)
-                msg = {
-                    'id': 'm_' + uuid.uuid4().hex,
-                    'from_user_id': auth_user['id'],
-                    'from': state['user']['username'],
-                    'from_name': state['user']['name'],
-                    'type': 'gift_card',
-                    'text': f"🎁 Подарок: {gift.get('title', 'NFT Gift')}",
-                    'gift': {
+                if bucket == 'regular_gifts':
+                    reg_list = state.get('regular_gifts', [])
+                    if g_idx < 0 or g_idx >= len(reg_list):
+                        return self.send_json(400, {'ok': False, 'error': 'Подарок не найден в инвентаре'})
+                    reg = dict(reg_list.pop(g_idx))
+                    reg['from_username'] = state['user']['username']
+                    rec_state.setdefault('regular_gifts', []).insert(0, reg)
+                    quote = regular_gift_quote(reg.get('slug')) or {}
+                    gift_card = {
+                        'title': quote.get('title') or reg.get('slug') or 'Gift',
+                        'thumb': quote.get('thumb') or '/img/fragment_icon.svg',
+                        'model': 'Обычный подарок',
+                        'backdrop': '',
+                        'backdrop_bg': 'radial-gradient(circle,#263b54,#111a26)',
+                        'collection_floor': None,
+                        'comment': comment,
+                        'to_username': rec_state['user']['username'],
+                    }
+                else:
+                    owned_gifts = state.get('owned_gifts', [])
+                    if g_idx < 0 or g_idx >= len(owned_gifts):
+                        return self.send_json(400, {'ok': False, 'error': 'Подарок не найден в инвентаре'})
+                    gift = dict(owned_gifts.pop(g_idx))
+                    gift['pinned'] = False
+                    gift['source'] = f"Подарок от {state['user']['username']}"
+                    rec_state.setdefault('owned_gifts', []).insert(0, gift)
+                    gift_card = {
                         'title': gift.get('title', 'NFT Gift'),
                         'thumb': gift.get('thumb', '/img/fragment_icon.svg'),
                         'model': gift.get('model', ''),
@@ -1736,12 +1747,22 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                         'collection_floor': gift.get('collection_floor'),
                         'comment': comment,
                         'to_username': rec_state['user']['username'],
-                    },
+                    }
+                save_state(state)
+                db.save_user_state(rec_id, rec_state)
+                msg = {
+                    'id': 'm_' + uuid.uuid4().hex,
+                    'from_user_id': auth_user['id'],
+                    'from': state['user']['username'],
+                    'from_name': state['user']['name'],
+                    'type': 'gift_card',
+                    'text': f"🎁 Подарок: {gift_card['title']}",
+                    'gift': gift_card,
                     'time': hhmm,
                 }
                 shared.setdefault('messages', []).append(msg)
                 db.save_shared_chat(shared)
-                return self.send_json(200, {'ok': True, 'message': msg, 'owned_gifts': state['owned_gifts']})
+                return self.send_json(200, {'ok': True, 'message': msg, 'owned_gifts': state.get('owned_gifts', [])})
 
             if action == 'clear_chat':
                 chat_id = payload.get('chat_id')
