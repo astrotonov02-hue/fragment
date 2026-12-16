@@ -84,7 +84,17 @@
       position: absolute; width: 30px; height: 30px; object-fit: contain; opacity: 0.94;
       pointer-events: none; z-index: 1; filter: drop-shadow(0 3px 6px #0007);
     }
-    .ios-name-row { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+    .ios-name-row { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+    @keyframes tgEmojiFloat {
+      0%, 100% { transform: translateY(4px) scale(1); }
+      50% { transform: translateY(1.5px) scale(1.1); filter: drop-shadow(0 0 7px rgba(10, 132, 255, 0.5)); }
+    }
+    .tg-prem-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      transform: translateY(4px);
+      animation: tgEmojiFloat 2.6s ease-in-out infinite;
+      will-change: transform;
+    }
     .ios-name { margin: 0; color: var(--glass-ink); font: 700 clamp(27px, 3vw, 36px)/1.08 ProductSans, Roboto, sans-serif; overflow-wrap: anywhere; }
     .ios-status { font-size: 13px; color: var(--glass-accent); margin-top: 5px; }
     .ios-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding-top: 20px; }
@@ -570,6 +580,7 @@
         document.getElementById('prof-status').textContent = !u.status_text || u.status_text === 'online' ? 'В сети' : u.status_text;
         var starEl = document.getElementById('prof-prem-star');
         var showStar = !(st.show_premium_badge === false || !(u.premium_months > 0));
+        starEl.className = 'tg-prem-badge';
         starEl.style.display = showStar ? 'inline-flex' : 'none';
         if (showStar) {
           if (u.premium_emoji) {

@@ -914,6 +914,7 @@ def render_gift_collection(slug):
         price = listing.get('price', 0)
         model = it.get('model', 'Classic')
         backdrop = it.get('backdrop', 'Midnight')
+        traits = ' · '.join(value for value in (model, backdrop, it.get('symbol')) if value)
         bg_css = BACKDROP_STYLES.get(backdrop, '')
         cards_html.append(f'''
         <a href="/gift/{slug}-{num}" class="tm-grid-item">
@@ -922,7 +923,7 @@ def render_gift_collection(slug):
               <img src="{thumb}" alt="{html.escape(ltitle)}" loading="lazy" style="width:100%;max-width:140px;height:140px;object-fit:contain;margin:10px auto;display:block;" />
             </div>
             <div class="tm-grid-item-title">{html.escape(ltitle)}</div>
-            <div class="tm-grid-item-desc" style="font-size:12px;color:#8c9aa9;margin:4px 0 8px;">{html.escape(model)} · {html.escape(backdrop)}</div>
+            <div class="tm-grid-item-desc" style="font-size:12px;color:#8c9aa9;margin:4px 0 8px;">{html.escape(traits)}</div>
             <div class="tm-grid-item-price" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <span class="icon-before icon-ton" style="font-weight:700;">{price}</span>
               <span style="font-size:12px;color:var(--local-accent,#248bda);font-weight:600;">For sale</span>
@@ -981,6 +982,8 @@ def render_lot_page(lot, path):
         back_href, back_label = '/gifts/' + html.escape(slug), slug_to_title(html.escape(slug))
         subtitle = 'Collectible Gift'
         details = {'Model': lot['model'], 'Backdrop': lot['backdrop']}
+        if lot.get('symbol'):
+            details['Узор'] = lot['symbol']
         if floor := gift_floor_label(slug):
             details['Цена коллекции'] = floor
         thumb_html = f'<img src="{gift_thumb(slug)}" alt="{title}" style="width:84px;height:84px;object-fit:contain;">'
@@ -1689,6 +1692,56 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                         save_state(state)
                         return self.send_json(200, {'ok': True, 'message': msg})
                 return self.send_json(404, {'ok': False, 'error': 'Chat not found'})
+
+            if action == 'send_gift':
+                chat_id = payload.get('chat_id')
+                gift_idx = payload.get('gift_idx')
+                comment = (payload.get('comment') or '').strip()[:120]
+                shared = db.get_shared_chat(chat_id)
+                if not shared or auth_user['id'] not in shared.get('member_ids', []) or shared.get('type') != 'dm':
+                    return self.send_json(400, {'ok': False, 'error': 'Подарки можно отправлять только в личном чате'})
+                others = [uid for uid in shared.get('member_ids', []) if uid != auth_user['id']]
+                if not others:
+                    return self.send_json(400, {'ok': False, 'error': 'Получатель не найден'})
+                rec_id = others[0]
+                rec_state = db.load_user_state(rec_id)
+                if not rec_state:
+                    return self.send_json(404, {'ok': False, 'error': 'Профиль получателя не найден'})
+                owned_gifts = state.get('owned_gifts', [])
+                try:
+                    g_idx = int(gift_idx)
+                except (TypeError, ValueError):
+                    return self.send_json(400, {'ok': False, 'error': 'Выберите подарок'})
+                if g_idx < 0 or g_idx >= len(owned_gifts):
+                    return self.send_json(400, {'ok': False, 'error': 'Подарок не найден в инвентаре'})
+                gift = dict(owned_gifts.pop(g_idx))
+                gift['pinned'] = False
+                gift['source'] = f"Подарок от {state['user']['username']}"
+                rec_state.setdefault('owned_gifts', []).insert(0, gift)
+                save_state(state)
+                db.save_user_state(rec_id, rec_state)
+                msg = {
+                    'id': 'm_' + uuid.uuid4().hex,
+                    'from_user_id': auth_user['id'],
+                    'from': state['user']['username'],
+                    'from_name': state['user']['name'],
+                    'type': 'gift_card',
+                    'text': f"🎁 Подарок: {gift.get('title', 'NFT Gift')}",
+                    'gift': {
+                        'title': gift.get('title', 'NFT Gift'),
+                        'thumb': gift.get('thumb', '/img/fragment_icon.svg'),
+                        'model': gift.get('model', ''),
+                        'backdrop': gift.get('backdrop', ''),
+                        'backdrop_bg': gift.get('backdrop_bg', ''),
+                        'collection_floor': gift.get('collection_floor'),
+                        'comment': comment,
+                        'to_username': rec_state['user']['username'],
+                    },
+                    'time': hhmm,
+                }
+                shared.setdefault('messages', []).append(msg)
+                db.save_shared_chat(shared)
+                return self.send_json(200, {'ok': True, 'message': msg, 'owned_gifts': state['owned_gifts']})
 
             if action == 'clear_chat':
                 chat_id = payload.get('chat_id')
