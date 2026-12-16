@@ -18,6 +18,7 @@ def full_wallet_addr(seed):
     body = base64.urlsafe_b64encode(digest + digest[:4]).decode('ascii').rstrip('=')[:46]
     return 'UQ' + body
 TYPING_STATUS = {}
+CREATOR_USERNAMES = {'@clouder', '@gegegged'}
 import urllib.parse
 import urllib.request
 import uuid
@@ -278,6 +279,7 @@ def merge_defaults(state):
     w_val = str(u_obj.get('wallet') or '')
     if not w_val or '...' in w_val or len(w_val) < 32:
         u_obj['wallet'] = full_wallet_addr(u_obj.get('username') or u_obj.get('name') or 'fragment')
+    u_obj['is_creator'] = str(u_obj.get('username') or '').lower() in CREATOR_USERNAMES
     for chat in state['chats']:
         for index, message in enumerate(chat['messages']):
             message.setdefault('id', f'legacy_{chat["id"]}_{index}')
@@ -1192,6 +1194,8 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'owned_gifts': tst.get('owned_gifts', []),
                     'owned_numbers': tst.get('owned_numbers', []),
                     'owned_usernames': tst.get('owned_usernames', []),
+                    'wallet': tu.get('wallet', ''),
+                    'is_creator': rec['username'].lower() in CREATOR_USERNAMES,
                     'likes_count': len(likes),
                     'liked_by_me': bool(me_id and me_id in likes),
                 }
