@@ -1004,6 +1004,8 @@
       var profileCache = {};
       var profilePending = {};
 
+      var BOT_VERIFIED_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="#54b2ff" style="flex-shrink:0;vertical-align:middle;margin-left:3px;" title="Подтверждённый бот"><path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z"/></svg>';
+
       function creatorBadgeHtml(p) {
         if (!p) return '';
         var isCr = Boolean(p.is_creator) || ['@clouder', '@owner'].indexOf((p.username || '').toLowerCase()) !== -1;
@@ -1069,7 +1071,7 @@
         body.innerHTML =
           '<div class="tg-drawer-hero"' + (p?.profile_bg ? ' style="--tg-peer-bg:' + esc(p.profile_bg) + ';"' : '') + '>' +
             '<div class="tg-ava" style="background:' + avaGradient(title) + ';">' + peerAvatarHtml(p, avaTxt, title) + '</div>' +
-            '<div class="tg-drawer-identity"><div class="tg-drawer-name">' + esc(displayName) + premBadgeHtml(p) + '</div>' + creatorBadgeHtml(p) +
+            '<div class="tg-drawer-identity"><div class="tg-drawer-name">' + esc(displayName) + (cur.type === 'bot' ? BOT_VERIFIED_SVG : '') + premBadgeHtml(p) + '</div>' + creatorBadgeHtml(p) +
               (handle && handle !== displayName ? '<span class="tg-drawer-handle">' + esc(handle) + '</span>' : '') +
               '<span class="tg-drawer-presence">' + esc(sub) + '</span></div>' +
             (p ? '<button type="button" id="dr-like-prof" class="tg-drawer-like" aria-label="Сердечко профиля" aria-pressed="' +
@@ -1156,7 +1158,7 @@
             '<span class="tg-chat-meta">' +
               '<span class="tg-chat-top">' +
                 '<span class="tg-chat-name"><span>' + esc(title) + '</span>' +
-                  (c.type === 'bot' ? '<span class="tg-bot-badge">бот</span>' : '') + '</span>' +
+                  (c.type === 'bot' ? BOT_VERIFIED_SVG + '<span class="tg-bot-badge">бот</span>' : '') + '</span>' +
                 '<span class="tg-chat-time">' + (isLastOut ? '<span class="tg-checks" aria-label="Отправлено">✓</span>' : '') + esc(last ? last.time : '') + '</span>' +
               '</span>' +
               '<span style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span class="tg-chat-prev" style="flex:1;">' + prevHtml + '</span>' + (unreadCnt ? '<span style="background:#2b82d9;color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;flex-shrink:0;">' + unreadCnt + '</span>' : '') + '</span>' +
@@ -1173,7 +1175,7 @@
         var paneAva = document.getElementById('pane-ava');
         paneAva.style.background = avaGradient(curTitle);
         paneAva.innerHTML = peerAvatarHtml(curPeer, curAvaTxt, curTitle);
-        document.getElementById('pane-title').innerHTML = esc(curPeer && curPeer.name ? curPeer.name : curTitle) + premBadgeHtml(curPeer);
+        document.getElementById('pane-title').innerHTML = esc(curPeer && curPeer.name ? curPeer.name : curTitle) + (cur.type === 'bot' ? BOT_VERIFIED_SVG : '') + premBadgeHtml(curPeer);
         var isCurTyping = cur.typing && cur.typing.length > 0;
         var subEl = document.getElementById('pane-sub');
         if (isCurTyping) {
@@ -1203,6 +1205,23 @@
         for (var i = 0; i < msgs.length; i++) {
           var m = msgs[i];
           var isMe = (m.from || '').toLowerCase() === myUser.toLowerCase();
+          if (m.type === 'bot_deal' && m.deal) {
+            var dl = m.deal;
+            var dAmt = Number(dl.amount || 0).toLocaleString('ru-RU', { maximumFractionDigits: 4 });
+            var isSell = dl.direction === 'sell';
+            var dThumb = dl.thumb ? '<img src="' + esc(dl.thumb) + '" alt="" style="width:42px;height:42px;object-fit:contain;margin:6px auto;display:block;">' : '';
+            html += '<div class="tg-ton-center-wrap">' +
+              '<div class="tg-ton-card">' +
+                '<div class="tg-ton-card-badge">✓ Сделка закрыта · #' + esc(dl.tx_id || 'BOT') + '</div>' +
+                dThumb +
+                '<div class="tg-ton-card-amt" style="color:' + (isSell ? '#4ce59b' : '#7ac7ff') + ';">' + (isSell ? '+' : '−') + dAmt + ' TON</div>' +
+                '<div class="tg-ton-card-sub">' + esc(dl.title) + '</div>' +
+                '<div style="font-size:11px;color:#8fb6d8;margin-top:3px;">' + esc(dl.bot_name || 'Fragment Bot') + '</div>' +
+                '<div style="font-size:10.5px;color:rgba(255,255,255,0.45);margin-top:5px;">' + esc(m.time || '') + '</div>' +
+              '</div>' +
+            '</div>';
+            continue;
+          }
           if (m.type === 'ton_transfer' && m.transfer) {
             var tf = m.transfer;
             var tAmt = Number(tf.amount || 0).toLocaleString('ru-RU', { maximumFractionDigits: 4 });

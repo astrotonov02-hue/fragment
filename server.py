@@ -2017,7 +2017,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 if action == 'delete_msg':
                     chat['messages'].remove(message)
                 else:
-                    if message.get('type') in ('ton_transfer', 'gift_card', 'asset_card'):
+                    if message.get('type') in ('ton_transfer', 'gift_card', 'asset_card', 'bot_deal'):
                         return self.send_json(403, {'ok': False, 'error': 'Системные переводы и подарки нельзя редактировать'})
                     text = (payload.get('text') or '').strip()
                     if not text:
@@ -2503,7 +2503,25 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 offer_p = offer['price']
                 state['user']['ton_balance'] = round(state['user']['ton_balance'] + offer_p, 4)
                 state['history'].insert(0, {'time': now, 'action': f'Sold to BuyerBot: {title}', 'amount': f'+{offer_p} TON'})
-                buyer_post(f'💸 Сделка закрыта! Купил {title} за {offer_p} TON. Деньги зачислены на баланс.')
+                buyer_chat = next((c for c in state['chats'] if c['id'] == 'buyer_bot'), None)
+                if buyer_chat is not None:
+                    buyer_chat['messages'].append({
+                        'id': 'm_' + uuid.uuid4().hex,
+                        'from': '@LowballBuyerBot',
+                        'from_name': 'Lowball Buyer Bot',
+                        'type': 'bot_deal',
+                        'deal': {
+                            'direction': 'sell',
+                            'title': title,
+                            'amount': offer_p,
+                            'thumb': offer['item'].get('thumb', ''),
+                            'backdrop_bg': offer['item'].get('backdrop_bg', ''),
+                            'bot_name': 'Lowball Buyer Bot',
+                            'tx_id': uuid.uuid4().hex[:10].upper(),
+                        },
+                        'text': f'💸 Сделка закрыта! Купил {title} за {offer_p} TON.',
+                        'time': hhmm,
+                    })
                 save_state(state)
                 return self.send_json(200, {'ok': True, 'state': state})
 
@@ -2755,7 +2773,25 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 else:
                     state['owned_usernames'].insert(0, {'name': offer['title'], 'address': offer['title'].lstrip('@') + '.t.me', 'price': price, 'acquired_at': now, 'source': 'Dealer Bot'})
                 state['history'].insert(0, {'time': now, 'action': f'Bot Buy: {offer["title"]}', 'amount': f'-{price:g} TON'})
-                bot_post(f'✅ Вы выкупили {offer["title"]} за {price} TON! Предмет уже в профиле.')
+                dealer_chat = next((c for c in state['chats'] if c['id'] == 'dealer_bot'), None)
+                if dealer_chat is not None:
+                    dealer_chat['messages'].append({
+                        'id': 'm_' + uuid.uuid4().hex,
+                        'from': '@FragmentDealerBot',
+                        'from_name': 'Fragment Dealer Bot',
+                        'type': 'bot_deal',
+                        'deal': {
+                            'direction': 'buy',
+                            'title': offer['title'],
+                            'amount': price,
+                            'thumb': offer.get('thumb', ''),
+                            'backdrop_bg': BACKDROP_STYLES.get(offer.get('backdrop', ''), ''),
+                            'bot_name': 'Fragment Dealer Bot',
+                            'tx_id': uuid.uuid4().hex[:10].upper(),
+                        },
+                        'text': f'✅ Вы выкупили {offer["title"]} за {price} TON!',
+                        'time': hhmm,
+                    })
                 save_state(state)
                 return self.send_json(200, {'ok': True, 'state': state})
 
