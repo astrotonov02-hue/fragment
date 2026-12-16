@@ -427,7 +427,8 @@
             '  <input type="number" id="tk-swap-amt" class="tk-input" value="10" step="any" style="margin:0;">',
             '  <select id="tk-swap-to" class="tk-input" style="margin:0;max-width:130px;"><option value="TON">TON — Toncoin</option><option value="USDT" selected>USDT — Tether USD</option><option value="USDC">USDC — USD Coin</option><option value="BTC">BTC — Bitcoin</option><option value="ETH">ETH — Ethereum</option><option value="SOL">SOL — Solana</option><option value="BNB">BNB — BNB</option><option value="XRP">XRP — XRP</option><option value="ADA">ADA — Cardano</option><option value="DOGE">DOGE — Dogecoin</option><option value="AVAX">AVAX — Avalanche</option><option value="DOT">DOT — Polkadot</option><option value="LINK">LINK — Chainlink</option><option value="MATIC">MATIC — Polygon</option><option value="LTC">LTC — Litecoin</option><option value="UNI">UNI — Uniswap</option><option value="TRX">TRX — TRON</option><option value="SUI">SUI — Sui</option><option value="APT">APT — Aptos</option><option value="ARB">ARB — Arbitrum</option><option value="OP">OP — Optimism</option><option value="NEAR">NEAR — NEAR Protocol</option><option value="ATOM">ATOM — Cosmos</option><option value="SHIB">SHIB — Shiba Inu</option><option value="PEPE">PEPE — Pepe</option><option value="NOT">NOT — Notcoin</option><option value="DOGS">DOGS — DOGS</option><option value="MAJOR">MAJOR — Major</option><option value="HMSTR">HMSTR — Hamster Kombat</option><option value="CATI">CATI — Catizen</option><option value="STON">STON — STON.fi</option><option value="GRAM">GRAM — Gram</option></select>',
             '</div>',
-            '<button type="button" id="tk-swap-go" class="tk-btn">Swap Instant</button>'
+            '<button type="button" id="tk-swap-go" class="tk-btn">Swap Instant</button>' +
+            '<div id="tk-swap-msg" style="font-size:12.5px;margin-top:8px;min-height:16px;"></div>'
           ].join('');
           document.getElementById('tk-send-go').addEventListener('click', function () {
             var toVal = (document.getElementById('tk-send-to').value || '').trim();
@@ -445,8 +446,25 @@
             }
           });
           document.getElementById('tk-swap-go').addEventListener('click', function () {
+            var msgEl = document.getElementById('tk-swap-msg');
+            var rawAmt = parseFloat(String(document.getElementById('tk-swap-amt').value || '').replace(',', '.'));
+            if (!isFinite(rawAmt) || rawAmt <= 0) {
+              if (msgEl) { msgEl.style.color = '#ff7b7b'; msgEl.textContent = 'Укажите сумму > 0'; }
+              window.LocalFragmentToast && window.LocalFragmentToast('Укажите сумму > 0');
+              return;
+            }
             fetch('/api/wallet/swap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: document.getElementById('tk-swap-from').value, to: document.getElementById('tk-swap-to').value, amount: document.getElementById('tk-swap-amt').value }) })
-              .then(function (r) { return r.json(); }).then(function (res) { if (res.ok) { state = res.state; render(); if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state); window.LocalFragmentToast && window.LocalFragmentToast('Обмен выполнен!'); } else window.LocalFragmentToast && window.LocalFragmentToast(res.error || 'Ошибка'); });
+              .then(function (r) { return r.json(); }).then(function (res) {
+                if (res.ok) {
+                  state = res.state; render();
+                  if (window.LocalFragmentRefreshHeader) window.LocalFragmentRefreshHeader(res.state);
+                  window.LocalFragmentToast && window.LocalFragmentToast('Обмен выполнен!');
+                } else {
+                  var errTxt = res.error || 'Ошибка';
+                  if (msgEl) { msgEl.style.color = '#ff7b7b'; msgEl.textContent = errTxt; }
+                  window.LocalFragmentToast && window.LocalFragmentToast(errTxt);
+                }
+              });
           });
         } else {
           box.innerHTML = '<div class="tk-nft-grid">' +

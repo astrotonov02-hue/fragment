@@ -2941,7 +2941,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         if path == '/api/wallet/swap':
             from_coin = payload.get('from', 'TON')
             to_coin = payload.get('to', 'USDT')
-            amt = parse_amount(payload.get('amount', 0) or 0, decimals=6)
+            try:
+                amt = parse_amount(payload.get('amount', 0) or 0, decimals=6)
+            except (TypeError, ValueError):
+                amt = 0
             if amt <= 0:
                 return self.send_json(400, {'ok': False, 'error': 'Укажите сумму > 0'})
             if from_coin not in BASE_CRYPTO_COINS or to_coin not in BASE_CRYPTO_COINS or from_coin == to_coin:
@@ -2965,7 +2968,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(200, {'ok': True, 'state': state})
 
         if path == '/api/wallet/stake':
-            amt = parse_amount(payload.get('amount', 0) or 0, decimals=4)
+            try:
+                amt = parse_amount(payload.get('amount', 0) or 0, decimals=4)
+            except (TypeError, ValueError):
+                amt = 0
             mode = payload.get('mode', 'stake')
             if amt <= 0:
                 return self.send_json(400, {'ok': False, 'error': 'Укажите сумму > 0'})

@@ -110,7 +110,20 @@
     '.local-menu-drop a:hover { background: rgba(255,255,255,0.08); color: #fff !important; }',
     '.local-toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 99999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }',
     '.local-toast-item { pointer-events: auto; background: rgba(26, 33, 42, 0.96); backdrop-filter: blur(12px); color: #fff; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 12px 16px; min-width: 240px; max-width: 360px; font-size: 13px; font-weight: 600; box-shadow: 0 14px 36px rgba(0,0,0,0.55); cursor: pointer; display: flex; align-items: center; gap: 10px; }',
-    '.local-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--local-accent, #248bda); flex-shrink: 0; }'
+    '.local-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--local-accent, #248bda); flex-shrink: 0; }',
+    '.tm-header-actions { display: flex !important; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }',
+    '@media (max-width: 720px) {',
+    '  .tm-header { padding: 0 10px !important; gap: 6px; flex-wrap: wrap; height: auto !important; min-height: 54px; }',
+    '  .tm-header-tabs-wrap { order: 3; width: 100%; overflow-x: auto; }',
+    '  .tm-header-actions { display: flex !important; margin-left: auto; }',
+    '  .local-header-bar { gap: 6px; }',
+    '  .local-nav-link { font-size: 12px; padding: 5px 7px; }',
+    '  .local-menu-btn { font-size: 12px; padding: 6px 9px; max-width: 125px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+    '}',
+    'html.frag-force-mobile body { max-width: 430px; margin: 0 auto !important; box-shadow: 0 0 0 1px rgba(255,255,255,0.08); min-height: 100vh; }',
+    'html.frag-force-mobile .tm-header { padding: 0 10px !important; gap: 6px; flex-wrap: wrap; height: auto !important; }',
+    'html.frag-force-mobile .tm-header-tabs-wrap { order: 3; width: 100%; overflow-x: auto; }',
+    'html.frag-force-mobile .tk-wrap, html.frag-force-mobile .ios-shell, html.frag-force-mobile .tg-app { grid-template-columns: 1fr !important; flex-direction: column !important; }'
   ].join('\n');
   document.head.appendChild(style);
 
@@ -121,7 +134,7 @@
     var container = document.querySelector('.tm-header-actions');
     if (!container) return;
     var ton = state && state.user ? Number(state.user.ton_balance || 0).toLocaleString() : '0';
-    var uname = state && state.user ? state.user.username : '@dj';
+    var uname = state && state.user ? state.user.username : '...';
     var curP = location.pathname;
     function act(href) { return curP.indexOf(href) === 0 ? ' active' : ''; }
 
@@ -143,6 +156,7 @@
       '      <a href="/market">P2P Market</a>',
       '      <a href="/cases">Cases</a>',
       '      <a href="/settings">Themes &amp; Settings</a>',
+      '      <a href="#" id="local-view-toggle">' + (localStorage.getItem('frag_view_mode') === 'mobile' ? 'ПК вид' : 'Мобильный вид') + '</a>',
       (authStatus === true && ['@clouder', '@owner'].indexOf(uname.toLowerCase()) !== -1 ? '      <a href="/admin" style="color:#ffce75 !important;">Админ-панель</a>' : ''),
       (authStatus === true ? '      <a href="#" id="local-logout-btn" style="color:#ff6b6b !important;">Выйти</a>' : ''),
       (authStatus === false ? '      <a href="#" id="local-login-drop-btn" style="color:#6ab2f2 !important;">Войти / Регистрация</a>' : ''),
@@ -178,6 +192,16 @@
     if (authBtn) authBtn.addEventListener('click', function () { window.LocalFragmentAuthModal && window.LocalFragmentAuthModal('login'); });
     var dropLogin = document.getElementById('local-login-drop-btn');
     if (dropLogin) dropLogin.addEventListener('click', function (e) { e.preventDefault(); window.LocalFragmentAuthModal && window.LocalFragmentAuthModal('login'); });
+    var viewToggle = document.getElementById('local-view-toggle');
+    if (viewToggle) viewToggle.addEventListener('click', function (e) {
+      e.preventDefault();
+      var cur = localStorage.getItem('frag_view_mode') || 'auto';
+      var next = cur === 'mobile' ? 'desktop' : 'mobile';
+      localStorage.setItem('frag_view_mode', next);
+      applyViewMode(next);
+      viewToggle.textContent = next === 'mobile' ? 'ПК вид' : 'Мобильный вид';
+      if (mDrop) mDrop.classList.remove('open');
+    });
     var logoutBtn = document.getElementById('local-logout-btn');
     if (logoutBtn) logoutBtn.addEventListener('click', function (e) {
       e.preventDefault();
@@ -187,6 +211,21 @@
       });
     });
   }
+  function applyViewMode(mode) {
+    var vp = document.querySelector('meta[name="viewport"]');
+    if (!vp) { vp = document.createElement('meta'); vp.name = 'viewport'; document.head.appendChild(vp); }
+    if (mode === 'mobile') {
+      document.documentElement.classList.add('frag-force-mobile');
+      vp.setAttribute('content', 'width=device-width, initial-scale=1.0');
+    } else if (mode === 'desktop') {
+      document.documentElement.classList.remove('frag-force-mobile');
+      vp.setAttribute('content', 'width=1180');
+    } else {
+      document.documentElement.classList.remove('frag-force-mobile');
+      vp.setAttribute('content', 'width=device-width, initial-scale=1.0');
+    }
+  }
+  try { var _vm = localStorage.getItem('frag_view_mode'); if (_vm) applyViewMode(_vm); } catch (e) {}
   window.LocalFragmentRefreshHeader = renderHeaderBar;
 
   if (location.pathname.indexOf('/messages') !== 0) {
@@ -306,7 +345,7 @@
       tr.innerHTML = [
         '<td><a href="' + href + '" class="table-cell"><div class="table-cell-value-row"><div class="table-cell-value tm-value">' + esc(l.title) + '</div></div><div class="table-cell-desc tm-nowrap"><span class="accent-color">' + esc(sub) + '</span></div></a></td>',
         '<td class="thin-last-col"><a href="' + href + '" class="table-cell"><div class="table-cell-value tm-value icon-before icon-ton">' + l.price + '</div><div class="table-cell-desc wide-only">&nbsp;· ' + esc(isMine ? 'Your Listing' : (l.seller || 'P2P')) + '</div></a></td>',
-        '<td class="wide-last-col wide-only"><a href="' + href + '" class="table-cell"><div class="table-cell-value" style="color:#4cd964;font-weight:600;">For sale</div><div class="table-cell-desc">' + esc(l.seller || '@dj') + '</div></a></td>'
+        '<td class="wide-last-col wide-only"><a href="' + href + '" class="table-cell"><div class="table-cell-value" style="color:#4cd964;font-weight:600;">For sale</div><div class="table-cell-desc">' + esc(l.seller || '@user') + '</div></a></td>'
       ].join('');
       container.prepend(tr);
     });
