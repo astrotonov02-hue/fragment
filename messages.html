@@ -695,6 +695,7 @@
     }
     .tg-gift-pick-item img { width: 46px; height: 46px; object-fit: contain; }
     .tg-gift-pick-item span { font-size: 11px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.gift-model-aurora{filter:hue-rotate(70deg) saturate(1.3);}.gift-model-sapphire{filter:hue-rotate(165deg) saturate(1.3);}.gift-model-ember{filter:sepia(.75) saturate(1.7);}.gift-model-opal{filter:hue-rotate(286deg) saturate(.72) brightness(1.18);}.gift-model-night{filter:saturate(.28) hue-rotate(200deg) brightness(1.08);}
   </style>
 </head>
 <body class="emoji_image fragment-glass">
@@ -1014,6 +1015,9 @@
 
       function premBadgeHtml(p) {
         if (!p || !(p.premium_months > 0) || p.show_premium_badge === false) return '';
+        if (p.premium_gift && p.premium_gift.thumb) {
+          return '<span class="tg-prem-badge" title="' + esc(p.premium_gift.title || '') + '"><img class="gift-model-' + esc(p.premium_gift.model_key || '') + '" src="' + esc(p.premium_gift.thumb) + '" alt="" style="width:18px;height:18px;object-fit:contain;"></span>';
+        }
         if (p.premium_emoji) {
           var code = Array.from(p.premium_emoji).map(function (c) { return c.codePointAt(0).toString(16); }).join('-');
           return '<span class="tg-prem-badge"><img src="/api/apple-emoji/' + code + '.png" alt="" style="width:16px;height:16px;object-fit:contain;"></span>';

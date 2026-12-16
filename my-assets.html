@@ -82,7 +82,7 @@
     }
     .ios-float-gift {
       position: absolute; width: 30px; height: 30px; object-fit: contain; opacity: 0.94;
-      pointer-events: none; z-index: 1; filter: drop-shadow(0 3px 6px #0007);
+      pointer-events: none; z-index: 1;
     }
     .ios-name-row { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
     @keyframes tgEmojiFloat {
@@ -592,10 +592,16 @@
         starEl.className = 'tg-prem-badge';
         starEl.style.display = showStar ? 'inline-flex' : 'none';
         if (showStar) {
-          if (u.premium_emoji) {
+          if (u.premium_gift && u.premium_gift.thumb) {
+            starEl.style.cursor = 'pointer';
+            starEl.title = u.premium_gift.title || 'NFT Статус';
+            starEl.innerHTML = '<img class="gift-model-' + esc(u.premium_gift.model_key || '') + '" src="' + esc(u.premium_gift.thumb) + '" alt="' + esc(u.premium_gift.title || '') + '" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;">';
+          } else if (u.premium_emoji) {
+            starEl.style.cursor = '';
             var emCode = Array.from(u.premium_emoji).map(function (c) { return c.codePointAt(0).toString(16); }).join('-');
             starEl.innerHTML = '<img src="/api/apple-emoji/' + emCode + '.png" alt="' + esc(u.premium_emoji) + '" style="width:19px;height:19px;object-fit:contain;vertical-align:middle;">';
           } else {
+            starEl.style.cursor = '';
             starEl.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>';
           }
         }
@@ -643,7 +649,7 @@
         var pinnedList = gifts.filter(function (g) { return !!g.pinned; });
         var floatList = pinnedList.length ? pinnedList.slice(0, 6) : gifts.slice(0, 4);
         document.getElementById('tg-floating-gifts').innerHTML = (st.show_floating_gifts === false) ? '' : floatList.map(function (g, i) {
-          return '<img class="ios-float-gift" style="' + floatPos[i % floatPos.length] + '" src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" alt="">';
+          return '<img class="ios-float-gift gift-model-' + esc(g.model_key || '') + '" style="' + floatPos[i % floatPos.length] + '" src="' + esc(g.thumb || '/img/fragment_icon.svg') + '" alt="">';
         }).join('');
 
         var giftCount = gifts.length + regularGifts.length;
@@ -672,8 +678,9 @@
               (details ? '<div style="font-size:11px;color:var(--glass-muted);">' + esc(details) + '</div>' : '') +
               (g.collection_floor == null ? '' : '<div style="font-size:12px;color:var(--glass-accent);">От ' +
                 Number(g.collection_floor).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' TON</div>') +
-              (isPublicView ? '' : '<div style="display:flex;gap:6px;margin-top:6px;">' +
-                '<button type="button" class="ios-sell-btn js-pin-gift" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (g.pinned ? 'rgba(10,132,255,0.22);color:#54b2ff;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (g.pinned ? 'Закреплён ✓' : 'На фон') + '</button>' +
+              (isPublicView ? '' : '<div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">' +
+                '<button type="button" class="ios-sell-btn js-wear-gift" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (u.premium_gift && u.premium_gift.title === g.title ? 'rgba(52,211,134,0.22);color:#4ce59b;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (u.premium_gift && u.premium_gift.title === g.title ? 'В статусе ✓' : 'В статус') + '</button>' +
+                '<button type="button" class="ios-sell-btn js-pin-gift" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (g.pinned ? 'rgba(10,132,255,0.22);color:#54b2ff;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (g.pinned ? 'На фоне ✓' : 'На фон') + '</button>' +
                 '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_gifts" data-idx="' + idx + '" data-lbl="' + esc(g.title) + '" style="flex:1;margin-top:0;">Продать</button>' +
               '</div>') +
             '</div>';
@@ -737,6 +744,19 @@
           if (gift) openGiftUpgrade(gift, upgradeButton);
           return;
         }
+        var wearBtn = e.target.closest('.js-wear-gift');
+        if (wearBtn) {
+          var wIdx = Number(wearBtn.getAttribute('data-idx'));
+          var curWorn = appState && appState.user && appState.user.premium_gift && appState.owned_gifts && appState.owned_gifts[wIdx] && appState.user.premium_gift.title === appState.owned_gifts[wIdx].title;
+          fetch('/api/wear_gift', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ index: curWorn ? null : wIdx })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res.ok) { appState = res.state; render(); showToast(res.wearing ? 'NFT установлен в статус и на фон профиля!' : 'NFT снят со статуса'); }
+            else showToast(res.error || 'Ошибка');
+          });
+          return;
+        }
         var pinBtn = e.target.closest('.js-pin-gift');
         if (pinBtn) {
           fetch('/api/pin_gift', {
@@ -790,6 +810,27 @@
         }
         var delistBtn = e.target.closest('.js-delist');
         if (delistBtn) delistItem(delistBtn.getAttribute('data-id'));
+      });
+
+      document.getElementById('prof-prem-star').addEventListener('click', function () {
+        var pg = appState && appState.user && appState.user.premium_gift;
+        if (!pg) return;
+        window.LocalFragmentForm && window.LocalFragmentForm({
+          title: pg.title || 'NFT Статус',
+          subtitle: 'Модель: ' + (pg.model || 'Original') + ' · Фон: ' + (pg.backdrop || 'Unique'),
+          okText: isPublicView ? 'Закрыть' : 'Снять со статуса',
+          hideCancel: isPublicView,
+          fields: []
+        }).then(function (res) {
+          if (res && !isPublicView) {
+            fetch('/api/wear_gift', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ index: null })
+            }).then(function (r) { return r.json(); }).then(function (d) {
+              if (d.ok) { appState = d.state; render(); showToast('Статус снят'); }
+            });
+          }
+        });
       });
 
       document.querySelectorAll('.ios-tab').forEach(function (btn) {

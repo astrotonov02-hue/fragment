@@ -1261,6 +1261,7 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'premium_months': tu.get('premium_months', 0),
                     'premium_lifetime': bool(tu.get('premium_lifetime') or int(tu.get('premium_months') or 0) >= 9999),
                     'premium_emoji': tu.get('premium_emoji', ''),
+                    'premium_gift': tu.get('premium_gift'),
                     'show_premium_badge': tset.get('show_premium_badge', False),
                     'show_floating_gifts': tset.get('show_floating_gifts', True),
                     'tracks': tu.get('tracks', []),
@@ -2081,6 +2082,33 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     liked = True
                 db.save_user_state(rec['id'], tst)
             return self.send_json(200, {'ok': True, 'liked': liked, 'likes_count': len(likes)})
+
+        if path == '/api/wear_gift':
+            idx = payload.get('index')
+            if idx is None or idx == '':
+                state['user']['premium_gift'] = None
+                save_state(state)
+                return self.send_json(200, {'ok': True, 'wearing': False, 'state': state_response(state, auth_user)})
+            gifts = state.get('owned_gifts', [])
+            try:
+                g_idx = int(idx)
+            except (TypeError, ValueError):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректный подарок'})
+            if g_idx < 0 or g_idx >= len(gifts):
+                return self.send_json(404, {'ok': False, 'error': 'Подарок не найден'})
+            g = gifts[g_idx]
+            state['user']['premium_gift'] = {
+                'title': g.get('title', 'NFT Gift'),
+                'thumb': g.get('thumb', '/img/fragment_icon.svg'),
+                'model': g.get('model', ''),
+                'model_key': g.get('model_key', ''),
+                'backdrop': g.get('backdrop', ''),
+                'backdrop_bg': g.get('backdrop_bg', ''),
+            }
+            if g.get('backdrop_bg'):
+                state['user']['profile_bg'] = g['backdrop_bg']
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'wearing': True, 'state': state_response(state, auth_user)})
 
         if path == '/api/pin_gift':
             idx = int(payload.get('index', -1))
