@@ -24,6 +24,15 @@ import secrets
 ADMIN_OWNER_USERNAME = '@owner'
 ADMIN_ACCESS_CODE = 'hhj9AGDS9HJ=IFJ'
 ADMIN_TOKENS = {}
+CRASH_ROUNDS = {}
+MINES_GAMES = {}
+
+
+def mines_multiplier(total, mines, picked):
+    if picked <= 0 or mines <= 0 or mines >= total or picked > (total - mines):
+        return 1.0
+    mult = 0.96 * math.comb(total, picked) / math.comb(total - mines, picked)
+    return round(max(1.01, mult), 2)
 
 
 def is_admin_owner(auth_user):
@@ -240,6 +249,8 @@ ROUTE_MAP = {
     '/my/assets': 'my-assets.html',
     '/profile': 'my-assets.html',
     '/settings': 'settings.html',
+    '/crash': 'crash.html',
+    '/mines': 'mines.html',
     '/messages': 'messages.html',
     '/chat': 'messages.html',
     '/cases': 'cases.html',
@@ -2836,6 +2847,111 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 })
                 save_accounts({auth_user['id']: state, recipient['id']: recipient_state}, chat=chat)
             return self.send_json(200, {'ok': True, 'state': state_response(state, auth_user)})
+
+        if path == '/api/crash/start':
+            bet = parse_amount(payload.get('bet') or 0, decimals=4)
+            if bet < 0.1:
+                return self.send_json(400, {'ok': False, 'error': 'Минимальная ставка 0.1 TON'})
+            if state['user']['ton_balance'] < bet:
+                return self.send_json(400, {'ok': False, 'error': 'Недостаточно TON на балансе'})
+            state['user']['ton_balance'] = round(state['user']['ton_balance'] - bet, 4)
+            r = random.random()
+            crash_at = 1.00 if r < 0.04 else min(100.0, round(0.96 / max(0.0096, r), 2))
+            CRASH_ROUNDS[auth_user['id']] = {'bet': bet, 'crash_at': crash_at, 'started_at': time.time()}
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'bet': bet, 'state': state_response(state, auth_user)})
+
+        if path == '/api/crash/tick':
+            rnd = CRASH_ROUNDS.get(auth_user['id'])
+            if not rnd:
+                return self.send_json(200, {'ok': True, 'crashed': True, 'crash_at': 1.0})
+            elapsed = max(0.0, time.time() - rnd['started_at'])
+            mult = round(math.exp(0.14 * elapsed), 2)
+            if mult >= rnd['crash_at']:
+                CRASH_ROUNDS.pop(auth_user['id'], None)
+                state['history'].insert(0, {'time': now, 'action': f'Crash 💥 {rnd["crash_at"]:.2f}x', 'amount': f'-{rnd["bet"]:g} TON'})
+                save_state(state)
+                return self.send_json(200, {'ok': True, 'crashed': True, 'crash_at': rnd['crash_at'], 'state': state_response(state, auth_user)})
+            return self.send_json(200, {'ok': True, 'crashed': False, 'mult': mult})
+
+        if path == '/api/crash/cashout':
+            rnd = CRASH_ROUNDS.pop(auth_user['id'], None)
+            if not rnd:
+                return self.send_json(400, {'ok': False, 'error': 'Раунд уже завершён'})
+            elapsed = max(0.0, time.time() - rnd['started_at'])
+            mult = max(1.0, round(math.exp(0.14 * elapsed), 2))
+            if mult >= rnd['crash_at']:
+                state['history'].insert(0, {'time': now, 'action': f'Crash 💥 {rnd["crash_at"]:.2f}x', 'amount': f'-{rnd["bet"]:g} TON'})
+                save_state(state)
+                return self.send_json(200, {'ok': True, 'crashed': True, 'crash_at': rnd['crash_at'], 'state': state_response(state, auth_user)})
+            payout = round(rnd['bet'] * mult, 4)
+            state['user']['ton_balance'] = round(state['user']['ton_balance'] + payout, 4)
+            state['history'].insert(0, {'time': now, 'action': f'Crash 🚀 {mult:.2f}x', 'amount': f'+{payout:g} TON'})
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'crashed': False, 'mult': mult, 'payout': payout, 'crash_at': rnd['crash_at'], 'state': state_response(state, auth_user)})
+
+        if path == '/api/mines/start':
+            bet = parse_amount(payload.get('bet') or 0, decimals=4)
+            try:
+                mines_cnt = int(payload.get('mines_count') or 3)
+            except (TypeError, ValueError):
+                mines_cnt = 3
+            if mines_cnt < 1 or mines_cnt > 24:
+                return self.send_json(400, {'ok': False, 'error': 'Количество мин: от 1 до 24'})
+            if bet < 0.1:
+                return self.send_json(400, {'ok': False, 'error': 'Минимальная ставка 0.1 TON'})
+            if state['user']['ton_balance'] < bet:
+                return self.send_json(400, {'ok': False, 'error': 'Недостаточно TON на балансе'})
+            state['user']['ton_balance'] = round(state['user']['ton_balance'] - bet, 4)
+            mines_set = set(random.sample(range(25), mines_cnt))
+            MINES_GAMES[auth_user['id']] = {'bet': bet, 'mines_count': mines_cnt, 'mines_set': mines_set, 'revealed': []}
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'bet': bet, 'mines_count': mines_cnt, 'state': state_response(state, auth_user)})
+
+        if path == '/api/mines/pick':
+            game = MINES_GAMES.get(auth_user['id'])
+            if not game:
+                return self.send_json(400, {'ok': False, 'error': 'Сначала начните игру'})
+            try:
+                cell = int(payload.get('cell'))
+            except (TypeError, ValueError):
+                return self.send_json(400, {'ok': False, 'error': 'Некорректная клетка'})
+            if cell < 0 or cell >= 25 or cell in game['revealed']:
+                return self.send_json(400, {'ok': False, 'error': 'Клетка уже открыта'})
+            if cell in game['mines_set']:
+                MINES_GAMES.pop(auth_user['id'], None)
+                state['history'].insert(0, {'time': now, 'action': f'Mines 💥 ({game["mines_count"]} мин)', 'amount': f'-{game["bet"]:g} TON'})
+                save_state(state)
+                return self.send_json(200, {'ok': True, 'boom': True, 'mines': sorted(game['mines_set']), 'state': state_response(state, auth_user)})
+            game['revealed'].append(cell)
+            mult = mines_multiplier(25, game['mines_count'], len(game['revealed']))
+            payout = round(game['bet'] * mult, 4)
+            if len(game['revealed']) >= (25 - game['mines_count']):
+                MINES_GAMES.pop(auth_user['id'], None)
+                state['user']['ton_balance'] = round(state['user']['ton_balance'] + payout, 4)
+                state['history'].insert(0, {'time': now, 'action': f'Mines 🏆 {mult:.2f}x', 'amount': f'+{payout:g} TON'})
+                save_state(state)
+                return self.send_json(200, {
+                    'ok': True, 'boom': False, 'auto_cashout': True,
+                    'revealed': list(game['revealed']), 'mult': mult, 'payout': payout,
+                    'mines': sorted(game['mines_set']), 'state': state_response(state, auth_user),
+                })
+            return self.send_json(200, {'ok': True, 'boom': False, 'revealed': list(game['revealed']), 'mult': mult, 'payout': payout})
+
+        if path == '/api/mines/cashout':
+            game = MINES_GAMES.get(auth_user['id'])
+            if not game or not game['revealed']:
+                return self.send_json(400, {'ok': False, 'error': 'Откройте хотя бы 1 клетку'})
+            MINES_GAMES.pop(auth_user['id'], None)
+            mult = mines_multiplier(25, game['mines_count'], len(game['revealed']))
+            payout = round(game['bet'] * mult, 4)
+            state['user']['ton_balance'] = round(state['user']['ton_balance'] + payout, 4)
+            state['history'].insert(0, {'time': now, 'action': f'Mines 💎 {mult:.2f}x', 'amount': f'+{payout:g} TON'})
+            save_state(state)
+            return self.send_json(200, {
+                'ok': True, 'mult': mult, 'payout': payout,
+                'mines': sorted(game['mines_set']), 'state': state_response(state, auth_user),
+            })
 
         if path == '/api/achievements/claim':
             ach_id = payload.get('id')

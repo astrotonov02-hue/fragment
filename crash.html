@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ракетка (Crash) — Fragment</title>
+  <link href="/css/font-roboto.css?1" rel="stylesheet">
+  <link href="/css/bootstrap.min.css?3" rel="stylesheet">
+  <link href="/css/bootstrap-extra.css?2" rel="stylesheet">
+  <link href="/css/auction.css?114" rel="stylesheet">
+  <style>
+    body { background: #0f151f; color: #eef4fc; }
+    .cr-wrap { max-width: 1100px; margin: 22px auto 64px; padding: 0 16px; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 18px; }
+    @media (max-width: 860px) { .cr-wrap { grid-template-columns: 1fr; } }
+    .cr-card {
+      background: #182230; border: 1px solid rgba(170,205,255,0.14);
+      border-radius: 20px; padding: 18px; box-shadow: 0 14px 36px rgba(0,0,0,0.34);
+    }
+    .cr-title { font-size: 20px; font-weight: 800; margin: 0 0 4px; }
+    .cr-sub { font-size: 13px; color: #8da2b8; margin-bottom: 14px; }
+    .cr-lbl { font-size: 12px; color: #8da2b8; margin-bottom: 6px; display: block; }
+    .cr-inp {
+      width: 100%; background: #101722; border: 1px solid rgba(170,205,255,0.2);
+      border-radius: 10px; color: #fff; padding: 10px 12px; font-size: 15px; font-weight: 700; outline: none;
+    }
+    .cr-inp:focus { border-color: #54b2ff; }
+    .cr-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 14px; }
+    .cr-preset {
+      background: #202c3d; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+      color: #cfe0f2; padding: 6px 0; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .cr-preset:hover { background: #29384d; color: #fff; }
+    .cr-btn {
+      width: 100%; border: 0; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 800;
+      cursor: pointer; transition: transform .1s, background .15s;
+    }
+    .cr-btn:active { transform: scale(0.98); }
+    .cr-btn.go { background: linear-gradient(135deg, #248bda, #4ba8f5); color: #fff; }
+    .cr-btn.cash { background: linear-gradient(135deg, #1ea965, #34d386); color: #092014; }
+    .cr-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .cr-stage {
+      position: relative; height: 390px; border-radius: 18px; overflow: hidden;
+      background: radial-gradient(circle at 70% 25%, rgba(36,139,218,0.18), #0c111a 75%);
+      border: 1px solid rgba(170,205,255,0.12);
+    }
+    #cr-canvas { width: 100%; height: 100%; display: block; }
+    .cr-mult-overlay {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; pointer-events: none;
+    }
+    .cr-mult { font-size: clamp(42px, 6vw, 66px); font-weight: 900; letter-spacing: -0.03em; text-shadow: 0 6px 24px rgba(0,0,0,0.6); }
+    .cr-mult.fly { color: #58c4ff; }
+    .cr-mult.win { color: #3ee08e; }
+    .cr-mult.boom { color: #ff6b7a; }
+    .cr-status-txt { font-size: 14px; font-weight: 700; margin-top: 4px; color: #b9cde0; }
+    .cr-hist { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+    .cr-chip {
+      padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700;
+      background: rgba(255,255,255,0.07); color: #a7bfd6;
+    }
+    .cr-chip.hi { background: rgba(52,211,134,0.16); color: #4ce59b; }
+    .cr-chip.lo { background: rgba(255,107,122,0.16); color: #ff8592; }
+  </style>
+</head>
+<body class="emoji_image">
+  <div id="aj_content">
+    <header class="tm-header with-tabs">
+      <div class="tm-header-logo"><a href="/" class="tm-logo"><i class="tm-logo-icon"></i><i class="tm-logo-text"></i></a></div>
+      <div class="tm-header-body">
+        <div class="tm-header-tabs-wrap">
+          <div class="tm-header-tabs tm-x-scrollable">
+            <a href="/" class="tm-header-tab">Usernames</a>
+            <a href="/numbers" class="tm-header-tab">Numbers</a>
+            <a href="/gifts" class="tm-header-tab">Gifts</a>
+            <a href="/cases" class="tm-header-tab">Cases</a>
+            <a href="/upgrade" class="tm-header-tab">Upgrader</a>
+            <a href="/crash" class="tm-header-tab active">Crash</a>
+            <a href="/mines" class="tm-header-tab">Mines</a>
+          </div>
+        </div>
+      </div>
+      <div class="tm-header-actions tm-header-actions-wide"></div>
+    </header>
+
+    <main class="cr-wrap">
+      <section class="cr-card">
+        <h1 class="cr-title">🚀 Ракетка</h1>
+        <div class="cr-sub">Доступно: <b id="cr-bal">0</b> TON</div>
+
+        <label class="cr-lbl" for="cr-bet">Ставка (TON)</label>
+        <input type="number" id="cr-bet" class="cr-inp" value="5" min="0.1" step="0.1">
+        <div class="cr-presets">
+          <button type="button" class="cr-preset" data-pct="0.25">25%</button>
+          <button type="button" class="cr-preset" data-pct="0.5">50%</button>
+          <button type="button" class="cr-preset" data-amt="10">10 TON</button>
+          <button type="button" class="cr-preset" data-pct="1">MAX</button>
+        </div>
+
+        <label class="cr-lbl" for="cr-auto">Авто-вывод (x, необязательно)</label>
+        <input type="number" id="cr-auto" class="cr-inp" placeholder="Например: 2.00" min="1.05" step="0.05" style="margin-bottom:14px;">
+
+        <button type="button" id="cr-action" class="cr-btn go">Запустить ракетку</button>
+        <div id="cr-msg" style="margin-top:10px;font-size:13px;color:#9eb5cc;min-height:20px;"></div>
+      </section>
+
+      <section class="cr-card">
+        <div class="cr-stage">
+          <canvas id="cr-canvas"></canvas>
+          <div class="cr-mult-overlay">
+            <div class="cr-mult fly" id="cr-mult">1.00x</div>
+            <div class="cr-status-txt" id="cr-status">Готово к запуску</div>
+          </div>
+        </div>
+        <div class="cr-hist" id="cr-hist"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/local-clone.js"></script>
+  <script>
+    (function () {
+      var bal = 0;
+      var flying = false;
+      var curBet = 0;
+      var curMult = 1.0;
+      var pollTimer = null;
+      var animFrame = null;
+      var startTs = 0;
+      var recent = [];
+
+      var betInp = document.getElementById('cr-bet');
+      var autoInp = document.getElementById('cr-auto');
+      var actBtn = document.getElementById('cr-action');
+      var multEl = document.getElementById('cr-mult');
+      var statEl = document.getElementById('cr-status');
+      var msgEl = document.getElementById('cr-msg');
+      var canvas = document.getElementById('cr-canvas');
+      var ctx = canvas.getContext('2d');
+
+      function syncBal(st) {
+        if (st && st.user) {
+          bal = Number(st.user.ton_balance || 0);
+          document.getElementById('cr-bal').textContent = bal.toLocaleString('ru-RU', { maximumFractionDigits: 4 });
+        }
+      }
+      fetch('/api/state').then(function (r) { return r.json(); }).then(syncBal);
+
+      document.querySelectorAll('.cr-preset').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (flying) return;
+          if (b.dataset.amt) betInp.value = b.dataset.amt;
+          else {
+            var p = parseFloat(b.dataset.pct || '0.5');
+            betInp.value = Math.max(0.1, Math.floor(bal * p * 100) / 100);
+          }
+        });
+      });
+
+      function pushHist(val, won) {
+        recent.unshift({ val: val, won: won });
+        if (recent.length > 14) recent.pop();
+        document.getElementById('cr-hist').innerHTML = recent.map(function (h) {
+          return '<span class="cr-chip ' + (h.won ? 'hi' : 'lo') + '">' + Number(h.val).toFixed(2) + 'x</span>';
+        }).join('');
+      }
+
+      function drawCurve(mult, crashed) {
+        var w = canvas.width = canvas.clientWidth;
+        var h = canvas.height = canvas.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+        var p = Math.min(1, Math.log(Math.max(1, mult)) / Math.log(8));
+        var xEnd = 36 + (w - 86) * p;
+        var yEnd = h - 36 - (h - 90) * Math.pow(p, 0.85);
+        ctx.beginPath();
+        ctx.moveTo(36, h - 36);
+        ctx.quadraticCurveTo(36 + (xEnd - 36) * 0.55, h - 36, xEnd, yEnd);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = crashed ? '#ff6b7a' : '#4fb7ff';
+        ctx.stroke();
+
+        ctx.font = '26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(crashed ? '💥' : '🚀', xEnd, yEnd);
+      }
+      drawCurve(1, false);
+
+      function stopLoops() {
+        flying = false;
+        clearInterval(pollTimer);
+        cancelAnimationFrame(animFrame);
+        actBtn.disabled = false;
+        actBtn.className = 'cr-btn go';
+        actBtn.textContent = 'Запустить ракетку';
+      }
+
+      function doCashout() {
+        if (!flying) return;
+        actBtn.disabled = true;
+        fetch('/api/crash/cashout', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          stopLoops();
+          if (res.state) { syncBal(res.state); window.LocalFragmentRefreshHeader?.(res.state); }
+          if (!res.ok) { msgEl.textContent = res.error || 'Ошибка'; return; }
+          if (res.crashed) {
+            multEl.className = 'cr-mult boom';
+            multEl.textContent = Number(res.crash_at).toFixed(2) + 'x';
+            statEl.textContent = 'Ракета взорвалась!';
+            drawCurve(res.crash_at, true);
+            pushHist(res.crash_at, false);
+          } else {
+            multEl.className = 'cr-mult win';
+            multEl.textContent = Number(res.mult).toFixed(2) + 'x';
+            statEl.textContent = 'Забрано +' + Number(res.payout).toLocaleString('ru-RU', { maximumFractionDigits: 4 }) + ' TON!';
+            pushHist(res.mult, true);
+          }
+        });
+      }
+
+      function tickServer() {
+        if (!flying) return;
+        fetch('/api/crash/tick', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (!flying || !res.ok) return;
+          if (res.crashed) {
+            stopLoops();
+            if (res.state) { syncBal(res.state); window.LocalFragmentRefreshHeader?.(res.state); }
+            multEl.className = 'cr-mult boom';
+            multEl.textContent = Number(res.crash_at).toFixed(2) + 'x';
+            statEl.textContent = 'Взорвалась на ' + Number(res.crash_at).toFixed(2) + 'x';
+            drawCurve(res.crash_at, true);
+            pushHist(res.crash_at, false);
+          }
+        });
+      }
+
+      function loopFrame() {
+        if (!flying) return;
+        var elapsed = (Date.now() - startTs) / 1000;
+        curMult = Math.max(1.0, Math.exp(0.14 * elapsed));
+        multEl.className = 'cr-mult fly';
+        multEl.textContent = curMult.toFixed(2) + 'x';
+        var pot = Math.round(curBet * curMult * 100) / 100;
+        actBtn.textContent = 'Забрать ' + pot + ' TON';
+        drawCurve(curMult, false);
+        var autoX = parseFloat(autoInp.value || '0');
+        if (autoX >= 1.05 && curMult >= autoX) {
+          doCashout();
+          return;
+        }
+        animFrame = requestAnimationFrame(loopFrame);
+      }
+
+      actBtn.addEventListener('click', function () {
+        if (flying) { doCashout(); return; }
+        var bet = parseFloat(betInp.value || '0');
+        if (!(bet >= 0.1)) { msgEl.textContent = 'Минимальная ставка 0.1 TON'; return; }
+        actBtn.disabled = true;
+        msgEl.textContent = '';
+        fetch('/api/crash/start', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bet: bet })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (!res || !res.ok) {
+            actBtn.disabled = false;
+            msgEl.textContent = (res && res.error) || 'Не удалось запустить';
+            return;
+          }
+          if (res.state) { syncBal(res.state); window.LocalFragmentRefreshHeader?.(res.state); }
+          flying = true;
+          curBet = res.bet;
+          startTs = Date.now();
+          actBtn.disabled = false;
+          actBtn.className = 'cr-btn cash';
+          statEl.textContent = 'Полёт... Жмите Забрать!';
+          pollTimer = setInterval(tickServer, 220);
+          loopFrame();
+        }).catch(function () { actBtn.disabled = false; });
+      });
+    })();
+  </script>
+</body>
+</html>

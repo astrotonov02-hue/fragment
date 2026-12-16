@@ -136,6 +136,8 @@
       '      <a href="/wallet">Tonkeeper Wallet</a>',
       '      <a href="/farm">TON Miner (Farm)</a>',
       '      <a href="/upgrade">NFT Upgrader</a>',
+      '      <a href="/crash">🚀 Ракетка (Crash)</a>',
+      '      <a href="/mines">💣 Мины (Mines)</a>',
       '      <a href="/market">P2P Market</a>',
       '      <a href="/cases">Cases</a>',
       '      <a href="/settings">Themes &amp; Settings</a>',
