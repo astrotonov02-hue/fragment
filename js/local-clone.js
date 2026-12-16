@@ -175,15 +175,29 @@
     if (!targetKind) return;
     var collection = path.indexOf('/gifts/') === 0 ? path.split('/')[2] : null;
     var container = targetKind === 'gift'
-      ? document.querySelector('.tm-catalog-grid, .local-gift-grid')
+      ? document.querySelector('.tm-catalog-grid, .tm-catalog-grid-wrap, .local-gift-grid')
       : document.querySelector('table.tm-table tbody');
     if (!container) return;
-    (state.market_listings || state.listings || []).filter(function (listing) { return listing.kind === targetKind; }).forEach(function (l) {
+    var myName = (state && state.user && state.user.username || '').toLowerCase();
+    var items = (state.market_listings || state.listings || []).filter(function (listing) {
+      if (listing.kind !== targetKind) return false;
+      if (targetKind === 'gift' && collection && listing.item && listing.item.slug !== collection) return false;
+      return true;
+    });
+    if (items.length) {
+      container.querySelectorAll('tr:not(.tm-row-selectable), div[style*="grid-column:1/-1"]').forEach(function (el) { el.remove(); });
+      if (targetKind === 'gift' && container.classList.contains('tm-catalog-grid-wrap')) {
+        container.style.display = 'grid';
+        container.style.gridTemplateColumns = 'repeat(auto-fill, minmax(190px, 1fr))';
+        container.style.gap = '14px';
+      }
+    }
+    items.forEach(function (l) {
       var href;
       if (targetKind === 'gift') {
         var slug = l.item.slug;
         var number = l.title.match(/#([0-9]+)$/)?.[1];
-        if (!number || (collection && collection !== slug)) return;
+        if (!number) return;
         href = '/gift/' + encodeURIComponent(slug) + '-' + number;
       } else if (targetKind === 'username') {
         href = '/username/' + encodeURIComponent(l.title.replace(/^@/, ''));
@@ -191,35 +205,40 @@
         href = '/number/' + l.title.replace(/\D/g, '');
       }
 
-      var container = grid || tbody;
-      if (!container) return;
       var existing = Array.from(container.querySelectorAll('a[href]')).find(function (link) {
         return new URL(link.href).pathname === href;
       });
-      if (existing) existing.closest('.tm-row-selectable, .tm-grid-item').remove();
+      if (existing) {
+        var wrap = existing.closest('.tm-row-selectable, .tm-grid-item');
+        if (wrap) wrap.remove();
+      }
+      var isMine = (l.seller || '').toLowerCase() === myName;
 
       if (targetKind === 'gift') {
         var card = document.createElement('a');
         card.href = href;
         card.className = 'tm-grid-item';
-        card.dataset.listing = 'true';
+        card.style.cssText = 'display:block;background:var(--local-card,#1e252d);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;text-decoration:none;color:inherit;';
+        if (isMine) card.dataset.listing = 'true';
         card.dataset.giftTitle = l.title;
-        card.innerHTML = '<div class="tm-grid-item-thumb"><img class="tm-grid-thumb" loading="lazy" src="' +
-          esc(l.item.thumb || '/img/fragment_icon.svg') + '" alt="' + esc(l.title) + '"></div>' +
-          '<div class="tm-grid-item-content"><div class="tm-grid-item-name">' + esc(l.title) + '</div>' +
-          '<div class="tm-grid-item-value tm-value icon-before icon-ton">' + l.price + '</div>' +
-          '<div class="tm-grid-item-status">For sale</div></div>';
+        card.dataset.giftPrice = l.price;
+        card.dataset.giftThumb = (l.item && l.item.thumb) || '/img/fragment_icon.svg';
+        card.innerHTML = '<div class="tm-grid-item-thumb" style="background:' + esc((l.item && l.item.backdrop_bg) || 'rgba(255,255,255,0.04)') + ';border-radius:10px;padding:10px;text-align:center;"><img class="tm-grid-thumb" loading="lazy" style="width:110px;height:110px;object-fit:contain;" src="' +
+          esc((l.item && l.item.thumb) || '/img/fragment_icon.svg') + '" alt="' + esc(l.title) + '"></div>' +
+          '<div class="tm-grid-item-content" style="margin-top:8px;"><div class="tm-grid-item-name" style="font-weight:700;font-size:14px;">' + esc(l.title) + '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="tm-grid-item-value tm-value icon-before icon-ton" style="font-weight:700;">' + l.price + '</span>' +
+          '<span class="tm-grid-item-status" style="font-size:12px;color:#4cd964;font-weight:600;">' + (isMine ? 'Your Listing' : 'For sale') + '</span></div></div>';
         container.prepend(card);
         return;
       }
 
       var tr = document.createElement('tr');
       tr.className = 'tm-row-selectable';
-      tr.dataset.listing = 'true';
-      var sub = targetKind === 'username' ? l.title.replace(/^@/, '') + '.t.me' : 'Your Listing';
+      if (isMine) tr.dataset.listing = 'true';
+      var sub = targetKind === 'username' ? l.title.replace(/^@/, '') + '.t.me' : (isMine ? 'Your Listing' : (l.seller || 'P2P'));
       tr.innerHTML = [
         '<td><a href="' + href + '" class="table-cell"><div class="table-cell-value-row"><div class="table-cell-value tm-value">' + esc(l.title) + '</div></div><div class="table-cell-desc tm-nowrap"><span class="accent-color">' + esc(sub) + '</span></div></a></td>',
-        '<td class="thin-last-col"><a href="' + href + '" class="table-cell"><div class="table-cell-value tm-value icon-before icon-ton">' + l.price + '</div><div class="table-cell-desc wide-only">&nbsp;· Your Listing</div></a></td>',
+        '<td class="thin-last-col"><a href="' + href + '" class="table-cell"><div class="table-cell-value tm-value icon-before icon-ton">' + l.price + '</div><div class="table-cell-desc wide-only">&nbsp;· ' + esc(isMine ? 'Your Listing' : (l.seller || 'P2P')) + '</div></a></td>',
         '<td class="wide-last-col wide-only"><a href="' + href + '" class="table-cell"><div class="table-cell-value" style="color:#4cd964;font-weight:600;">For sale</div><div class="table-cell-desc">' + esc(l.seller || '@dj') + '</div></a></td>'
       ].join('');
       container.prepend(tr);
