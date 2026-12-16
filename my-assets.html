@@ -996,6 +996,7 @@
               (isPublicView ? '' : '<div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">' +
                 '<button type="button" class="ios-sell-btn js-wear-gift" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (u.premium_gift && u.premium_gift.title === g.title ? 'rgba(52,211,134,0.22);color:#4ce59b;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (u.premium_gift && u.premium_gift.title === g.title ? 'В статусе ✓' : 'В статус') + '</button>' +
                 '<button type="button" class="ios-sell-btn js-pin-gift" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (g.pinned ? 'rgba(10,132,255,0.22);color:#54b2ff;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (g.pinned ? 'Закреплён ✓' : 'Закрепить') + '</button>' +
+                '<button type="button" class="ios-sell-btn js-hide-item" data-bucket="owned_gifts" data-idx="' + idx + '" style="flex:1;margin-top:0;background:' + (g.hidden ? 'rgba(255,149,0,0.22);color:#ffb340;' : 'rgba(255,255,255,0.08);color:#c7d5e2;') + '">' + (g.hidden ? 'Скрыт ✓' : 'Скрыть') + '</button>' +
                 '<button type="button" class="ios-sell-btn js-sell" data-bucket="owned_gifts" data-idx="' + idx + '" data-lbl="' + esc(g.title) + '" style="flex:1;margin-top:0;">Продать</button>' +
               '</div>') +
             '</div>';
@@ -1010,7 +1011,7 @@
             var idx = nStart + locIdx;
             return '<div class="ios-list-item">' +
               '<div><div style="font-weight:600;color:#fff;font-size:15px;">' + (n.pinned ? '📌 ' : '') + esc(n.number) + '</div><div style="font-size:12px;color:#8e8e93;">' + esc(n.price) + ' TON · ' + esc(n.source) + '</div></div>' +
-              (isPublicView ? '' : '<div style="display:flex;gap:6px;"><button type="button" class="ios-sell-btn js-pin-asset" data-bucket="owned_numbers" data-idx="' + idx + '">' + (n.pinned ? 'Открепить' : 'Закрепить') + '</button><button type="button" class="ios-sell-btn js-sell" data-bucket="owned_numbers" data-idx="' + idx + '" data-lbl="' + esc(n.number) + '">Продать</button></div>') +
+              (isPublicView ? '' : '<div style="display:flex;gap:6px;"><button type="button" class="ios-sell-btn js-pin-asset" data-bucket="owned_numbers" data-idx="' + idx + '">' + (n.pinned ? 'Открепить' : 'Закрепить') + '</button><button type="button" class="ios-sell-btn js-hide-item" data-bucket="owned_numbers" data-idx="' + idx + '" style="' + (n.hidden ? 'background:rgba(255,149,0,0.22);color:#ffb340;' : '') + '">' + (n.hidden ? 'Скрыт ✓' : 'Скрыть') + '</button><button type="button" class="ios-sell-btn js-sell" data-bucket="owned_numbers" data-idx="' + idx + '" data-lbl="' + esc(n.number) + '">Продать</button></div>') +
             '</div>';
           }).join('') + '</div>' + pagerHtml('numbers', nums.length, 8);
         } else if (currentTab === 'usernames') {
@@ -1022,7 +1023,7 @@
             var idx = uStart + locIdx;
             return '<div class="ios-list-item">' +
               '<div><div style="font-weight:600;color:#fff;font-size:15px;">' + (item.pinned ? '📌 ' : '') + esc(item.name) + '</div><div style="font-size:12px;color:#0a84ff;">' + esc(item.address) + ' · ' + esc(item.source) + '</div></div>' +
-              (isPublicView ? '' : '<div style="display:flex;gap:6px;"><button type="button" class="ios-sell-btn js-pin-asset" data-bucket="owned_usernames" data-idx="' + idx + '">' + (item.pinned ? 'Открепить' : 'Закрепить') + '</button><button type="button" class="ios-sell-btn js-sell" data-bucket="owned_usernames" data-idx="' + idx + '" data-lbl="' + esc(item.name) + '">Продать</button></div>') +
+              (isPublicView ? '' : '<div style="display:flex;gap:6px;"><button type="button" class="ios-sell-btn js-pin-asset" data-bucket="owned_usernames" data-idx="' + idx + '">' + (item.pinned ? 'Открепить' : 'Закрепить') + '</button><button type="button" class="ios-sell-btn js-hide-item" data-bucket="owned_usernames" data-idx="' + idx + '" style="' + (item.hidden ? 'background:rgba(255,149,0,0.22);color:#ffb340;' : '') + '">' + (item.hidden ? 'Скрыт ✓' : 'Скрыть') + '</button><button type="button" class="ios-sell-btn js-sell" data-bucket="owned_usernames" data-idx="' + idx + '" data-lbl="' + esc(item.name) + '">Продать</button></div>') +
             '</div>';
           }).join('') + '</div>' + pagerHtml('usernames', unames.length, 8);
         } else if (currentTab === 'listings') {
@@ -1074,6 +1075,17 @@
             body: JSON.stringify({ bucket: paBtn.getAttribute('data-bucket'), index: Number(paBtn.getAttribute('data-idx')) })
           }).then(function (r) { return r.json(); }).then(function (res) {
             if (res.ok) { appState = res.state; render(); showToast(res.pinned ? 'Закреплено!' : 'Откреплено'); }
+          });
+          return;
+        }
+        var hiBtn = e.target.closest('.js-hide-item');
+        if (hiBtn) {
+          fetch('/api/toggle_hide_item', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bucket: hiBtn.getAttribute('data-bucket'), index: Number(hiBtn.getAttribute('data-idx')) })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res.ok) { appState = res.state; render(); showToast(res.hidden ? 'Скрыто из профиля' : 'Снова видно в профиле'); }
+            else showToast(res.error || 'Ошибка');
           });
           return;
         }

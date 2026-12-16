@@ -1607,9 +1607,9 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                     'show_floating_gifts': tset.get('show_floating_gifts', True),
                     'tracks': tu.get('tracks', []),
                     'active_track': tu.get('active_track', 0),
-                    'owned_gifts': [] if (not (me_id and me_id == rec['id']) and tset.get('hide_gifts')) else tst.get('owned_gifts', []),
-                    'owned_numbers': [] if (not (me_id and me_id == rec['id']) and tset.get('hide_numbers')) else tst.get('owned_numbers', []),
-                    'owned_usernames': [] if (not (me_id and me_id == rec['id']) and tset.get('hide_usernames')) else tst.get('owned_usernames', []),
+                    'owned_gifts': tst.get('owned_gifts', []) if (me_id and me_id == rec['id']) else ([] if tset.get('hide_gifts') else [g for g in tst.get('owned_gifts', []) if not g.get('hidden')]),
+                    'owned_numbers': tst.get('owned_numbers', []) if (me_id and me_id == rec['id']) else ([] if tset.get('hide_numbers') else [n for n in tst.get('owned_numbers', []) if not n.get('hidden')]),
+                    'owned_usernames': tst.get('owned_usernames', []) if (me_id and me_id == rec['id']) else ([] if tset.get('hide_usernames') else [u_item for u_item in tst.get('owned_usernames', []) if not u_item.get('hidden')]),
                     'hide_gifts': bool(tset.get('hide_gifts')),
                     'hide_numbers': bool(tset.get('hide_numbers')),
                     'hide_usernames': bool(tset.get('hide_usernames')),
@@ -2548,6 +2548,23 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 lst.insert(0, lst.pop(idx))
             save_state(state)
             return self.send_json(200, {'ok': True, 'pinned': new_pin, 'state': state_response(state, auth_user)})
+
+        if path == '/api/toggle_hide_item':
+            bucket = payload.get('bucket')
+            if bucket not in ('owned_gifts', 'owned_numbers', 'owned_usernames'):
+                return self.send_json(400, {'ok': False, 'error': '???????????? ???'})
+            try:
+                idx = int(payload.get('index'))
+            except (TypeError, ValueError):
+                return self.send_json(400, {'ok': False, 'error': '???????????? ??????'})
+            lst = state.get(bucket, [])
+            if idx < 0 or idx >= len(lst):
+                return self.send_json(404, {'ok': False, 'error': '??????? ?? ??????'})
+            item = lst[idx]
+            new_hidden = not bool(item.get('hidden'))
+            item['hidden'] = new_hidden
+            save_state(state)
+            return self.send_json(200, {'ok': True, 'hidden': new_hidden, 'state': state_response(state, auth_user)})
 
         if path == '/api/pin_gift':
             idx = int(payload.get('index', -1))
