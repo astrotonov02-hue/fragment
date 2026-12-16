@@ -99,3 +99,8 @@ def limit(action, source, maximum, window, *, record=True):
             attempts.append(now)
             _RATES[key] = attempts, now + window
         return 0
+
+
+def reset_limit(action, source):
+    with _LOCK:
+        _RATES.pop((action, source), None)

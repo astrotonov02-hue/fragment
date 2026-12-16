@@ -339,6 +339,8 @@
 
     .tg-compose { padding: 9px 14px; background: var(--tg-panel); border-top: 1px solid var(--tg-border); flex-shrink: 0; }
     .tg-compose-inner { display: flex; align-items: flex-end; gap: 8px; max-width: 860px; margin: auto; }
+    .tg-compose-error { max-width: var(--tg-column, 860px); margin: 0 auto 6px; color: #ffb5bd; font-size: 12px; }
+    .tg-compose-error:empty { display: none; }
     .tg-compose-field {
       display: flex; align-items: flex-end; flex: 1; min-width: 0; padding: 0 3px 0 6px; border: 1px solid var(--tg-border);
       border-radius: 9px; background: var(--tg-input);
@@ -865,7 +867,9 @@
           <button type="button" class="tg-rec-btn tg-rec-send" id="rec-send">Отправить</button>
         </div>
 
-        <div class="tg-compose"><div class="tg-compose-inner">
+        <div class="tg-compose">
+          <p id="tg-compose-error" class="tg-compose-error" role="status"></p>
+          <div class="tg-compose-inner">
           <input type="file" id="msg-photo-input" accept="image/*" style="display:none !important;">
           <button type="button" id="btn-share-asset" class="tg-icon-btn" title="Прикрепить фото или актив" aria-label="Прикрепить фото или актив">
             <svg viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg>
@@ -1768,14 +1772,36 @@
         var curReply = replyToText;
         replyToText = null;
         document.getElementById('reply-bar').style.display = 'none';
+        var sendError = document.getElementById('tg-compose-error');
+        sendError.textContent = '';
+        var chatId = activeChatId;
         var tmpId = optimisticAppendMsg({ text: cleanTxt, reply_to: curReply });
         fetch('/api/messenger', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'send', me: myUser, chat_id: activeChatId, text: cleanTxt, reply_to: curReply })
+          body: JSON.stringify({ action: 'send', me: myUser, chat_id: chatId, text: cleanTxt, reply_to: curReply })
         }).then(function (r) { return r.json(); }).then(function (res) {
-          if (res && res.ok && res.message) reconcileOptimisticMsg(tmpId, res.message);
-          else poll();
-        }).catch(function () { poll(); });
+          if (res && res.ok && res.message) {
+            if (activeChatId === chatId) reconcileOptimisticMsg(tmpId, res.message);
+            else poll();
+            return;
+          }
+          var chat = (dataCache?.chats || []).find(function (c) { return c.id === chatId; });
+          if (chat && tmpId) chat.messages = chat.messages.filter(function (m) { return m.id !== tmpId; });
+          if (tmpId && seenMsgIds) delete seenMsgIds[tmpId];
+          if (activeChatId === chatId && !getInputPlainText().trim()) {
+            document.getElementById('msg-input').textContent = cleanTxt;
+            if (curReply && !replyToText) {
+              replyToText = curReply;
+              document.getElementById('reply-preview').innerHTML = renderAppleEmojis(curReply);
+              document.getElementById('reply-bar').style.display = 'flex';
+            }
+          }
+          if (activeChatId === chatId) sendError.textContent = res?.error || 'Не удалось отправить сообщение.';
+          render();
+        }).catch(function () {
+          if (activeChatId === chatId) sendError.textContent = 'Не удалось связаться с сервером.';
+          poll();
+        });
       }
 
       function submitComposer() {
@@ -1984,6 +2010,7 @@
         if (!row) return;
         var changed = activeChatId !== row.dataset.id;
         activeChatId = row.getAttribute('data-id');
+        document.getElementById('tg-compose-error').textContent = '';
         document.getElementById('tg-feed').dataset.init = '';
         chatApp.classList.add('chat-open');
         syncChatPanels();

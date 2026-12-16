@@ -853,6 +853,7 @@
     var capStatus = dialog.querySelector('#lf-auth-captcha-status');
     var capId = '';
     var capLoading = false;
+    var captchaTabs = new Set(['register']);
 
     function clearCaptcha() {
       capId = '';
@@ -873,7 +874,7 @@
         capImg.src = result.image;
         capImg.hidden = false;
         capId = result.captcha_id;
-        capInput.disabled = false;
+        capInput.disabled = capWrap.hidden;
         capStatus.textContent = '';
       } catch (e) {
         capStatus.textContent = e instanceof TypeError || e instanceof SyntaxError
@@ -883,6 +884,14 @@
       }
     }
     capRef.onclick = loadCaptcha;
+
+    function syncCaptcha() {
+      var needed = captchaTabs.has(tab);
+      capWrap.hidden = !needed;
+      capInput.required = needed;
+      capInput.disabled = !needed || !capId;
+      if (needed && !capId) loadCaptcha();
+    }
 
     function showPassword(visible) {
       password.type = visible ? 'text' : 'password';
@@ -898,9 +907,7 @@
       loginTab.setAttribute('aria-pressed', tab === 'login');
       registerTab.setAttribute('aria-pressed', registering);
       nameWrap.hidden = !registering;
-      capWrap.hidden = !registering;
-      capInput.required = registering;
-      if (registering && !capId) loadCaptcha();
+      syncCaptcha();
       bonus.hidden = !registering;
       userWrap.hidden = !(registering || migrating);
       username.required = !userWrap.hidden;
@@ -947,12 +954,12 @@
       if (submit.disabled) return;
       var payload = { phone: phone.value.trim(), password: password.value };
       if (tab !== 'login') payload.username = username.value.trim();
-      if (tab === 'register') {
+      if (tab === 'register') payload.name = form.elements.name.value.trim();
+      if (captchaTabs.has(tab)) {
         if (!capId) {
           error.textContent = 'Загрузите новый проверочный код.';
           return;
         }
-        payload.name = form.elements.name.value.trim();
         payload.captcha_id = capId;
         payload.captcha_answer = capInput.value.trim();
       }
@@ -963,7 +970,7 @@
         return;
       }
       submit.disabled = loginTab.disabled = registerTab.disabled = legacyButton.disabled = true;
-      if (tab === 'register') capRef.disabled = true;
+      if (captchaTabs.has(tab)) capRef.disabled = true;
       submit.textContent = tab === 'register' ? 'Создаём аккаунт…' : tab === 'migrate' ? 'Привязываем номер…' : 'Входим…';
       var entered = false;
 
@@ -975,9 +982,10 @@
       }).then(function ({ result, status }) {
         if (!result.ok) {
           error.textContent = result.error || 'Ошибка авторизации';
-          if (tab === 'register') {
-            if (status === 429) clearCaptcha();
-            else loadCaptcha();
+          if (result.captcha_required) captchaTabs.add(tab);
+          if (captchaTabs.has(tab)) {
+            clearCaptcha();
+            if (status !== 429) syncCaptcha();
           }
           return;
         }
@@ -990,7 +998,7 @@
         location.reload();
       }).catch(function () {
         error.textContent = 'Проверьте подключение и попробуйте ещё раз.';
-        if (tab === 'register') clearCaptcha();
+        if (captchaTabs.has(tab)) clearCaptcha();
       }).finally(function () {
         if (entered) return;
         submit.disabled = loginTab.disabled = registerTab.disabled = legacyButton.disabled = false;

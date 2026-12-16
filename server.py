@@ -13,6 +13,7 @@ import hashlib
 import ipaddress
 import threading
 import time
+import unicodedata
 import signup_captcha
 
 def full_wallet_addr(seed):
@@ -1367,8 +1368,42 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         match = re.search(r'(?:^|;\s*)frag_signup=([0-9a-f]{32})(?:;|$)', cookie)
         return match[1] if match else None
 
-    def signup_wait(self, retry, message):
-        return self.send_json(429, {'ok': False, 'error': message}, [('Retry-After', str(retry))])
+    def retry_later(self, retry, message):
+        return self.send_json(429, {'ok': False, 'error': message, 'retry_after': retry}, [('Retry-After', str(retry))])
+
+    def auth_captcha_ok(self, payload):
+        challenge = payload.get('captcha_id')
+        browser = self.signup_browser()
+        return (browser and isinstance(challenge, str) and re.fullmatch(r'[0-9a-f]{32}', challenge)
+                and signup_captcha.check(browser, challenge, payload.get('captcha_answer')))
+
+    def chat_send_wait(self, user_id, chat_id, text):
+        source = None
+        if chat_id == COMMUNITY_CHAT_ID:
+            age = db.account_age_seconds(user_id)
+            if age < 60:
+                return math.ceil(60 - age), 'В общем чате можно писать через минуту после регистрации.'
+            if age < 600:
+                source = self.signup_source()
+                retry = max(
+                    signup_captcha.limit('new-chat-user', user_id, 4, 60, record=False),
+                    signup_captcha.limit('new-chat-source', source, 8, 60, record=False),
+                )
+                if retry:
+                    return retry, 'Слишком много сообщений от новых аккаунтов. Подождите немного.'
+        retry = signup_captcha.limit('chat-user', user_id, 12, 20)
+        if retry:
+            return retry, 'Сообщения отправляются слишком часто. Подождите немного.'
+        if text:
+            normalized = ' '.join(unicodedata.normalize('NFKC', text).casefold().split())
+            fingerprint = hashlib.sha256(normalized.encode('utf-8')).digest()
+            retry = signup_captcha.limit('chat-repeat', (user_id, chat_id, fingerprint), 2, 45)
+            if retry:
+                return retry, 'Похожее сообщение уже отправлено. Подождите немного.'
+        if source is not None:
+            signup_captcha.limit('new-chat-user', user_id, 4, 60)
+            signup_captcha.limit('new-chat-source', source, 8, 60)
+        return None
 
     def verify_admin_token(self, auth_user):
         if not is_admin_owner(auth_user):
@@ -1609,11 +1644,11 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         if path == '/api/auth/captcha':
             retry = signup_captcha.limit('issue', self.signup_source(), 30, 60)
             if retry:
-                return self.signup_wait(retry, 'Слишком часто обновляете картинку. Подождите немного.')
+                return self.retry_later(retry, 'Слишком часто обновляете картинку. Подождите немного.')
             browser = self.signup_browser() or secrets.token_hex(16)
             challenge = signup_captcha.issue(browser)
             if challenge is None:
-                return self.signup_wait(60, 'Сейчас много запросов. Попробуйте через минуту.')
+                return self.retry_later(60, 'Сейчас много запросов. Попробуйте через минуту.')
             cid, img_uri = challenge
             return self.send_json(200, {'ok': True, 'captcha_id': cid, 'image': img_uri}, [
                 ('Set-Cookie', f'frag_signup={browser}; Path=/api/auth; HttpOnly; SameSite=Strict; Max-Age=1800')
@@ -1856,13 +1891,10 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             source = self.signup_source()
             retry = signup_captcha.limit('attempt', source, 15, 300)
             if retry:
-                return self.signup_wait(retry, 'Слишком много попыток регистрации. Подождите несколько минут.')
-            cap_id = payload.get('captcha_id')
-            cap_ans = payload.get('captcha_answer')
-            browser = self.signup_browser()
-            if (not browser or not isinstance(cap_id, str) or not re.fullmatch(r'[0-9a-f]{32}', cap_id)
-                    or not signup_captcha.check(browser, cap_id, cap_ans)):
+                return self.retry_later(retry, 'Слишком много попыток регистрации. Подождите несколько минут.')
+            if not self.auth_captcha_ok(payload):
                 return self.send_json(400, {'ok': False, 'error': 'Код неверный или устарел. Введите новый код.'})
+            browser = self.signup_browser()
             raw_u = str(payload.get('username') or '').strip()
             uname = '@' + raw_u.lstrip('@')
             name = str(payload.get('name') or uname.lstrip('@')).strip() or uname.lstrip('@')
@@ -1876,11 +1908,11 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(400, {'ok': False, 'error': 'Пароль минимум 4 символа'})
             with STATE_LOCK:
                 retry = max(
-                    signup_captcha.limit('created-source', source, 5, 900, record=False),
-                    signup_captcha.limit('created-browser', browser, 3, 900, record=False),
+                    signup_captcha.limit('created-source', source, 3, 1800, record=False),
+                    signup_captcha.limit('created-browser', browser, 2, 1800, record=False),
                 )
                 if retry:
-                    return self.signup_wait(retry, 'Достигнут лимит новых аккаунтов. Попробуйте позже.')
+                    return self.retry_later(retry, 'Достигнут лимит новых аккаунтов. Попробуйте позже.')
                 g_state = db.load_state(merge_defaults, DEFAULT_STATE)
                 if is_username_taken(g_state, uname, allow_owned=False):
                     return self.send_json(400, {'ok': False, 'error': f'Юзернейм {uname} уже занят'})
@@ -1895,27 +1927,45 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 account = db.create_user(uname, name, pw, init_st, phone)
                 if not account:
                     return self.send_json(409, {'ok': False, 'error': 'Этот номер уже привязан к аккаунту'})
-                signup_captcha.limit('created-source', source, 5, 900)
-                signup_captcha.limit('created-browser', browser, 3, 900)
+                signup_captcha.limit('created-source', source, 3, 1800)
+                signup_captcha.limit('created-browser', browser, 2, 1800)
                 user_obj, token = account
                 return self.send_json(200, {'ok': True, 'user': user_obj, 'state': state_response(init_st, user_obj)}, [
                     ('Set-Cookie', f'frag_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000')
                 ])
 
         if path in ('/api/auth/login', '/api/auth/migrate-phone'):
+            source = self.signup_source()
+            retry = signup_captcha.limit('login-attempt', source, 30, 300)
+            if retry:
+                return self.retry_later(retry, 'Слишком много попыток входа. Попробуйте позже.')
             migrating = path == '/api/auth/migrate-phone'
             phone = db.normalize_phone(payload.get('phone'))
             if not phone or (migrating and not phone.startswith('+7')):
                 hint = 'Введите номер +7 и 10 цифр' if migrating else 'Введите номер в формате +7 или +888'
                 return self.send_json(400, {'ok': False, 'error': hint})
             username = '@' + str(payload.get('username') or '').strip().lstrip('@') if migrating else None
+            if migrating and not re.fullmatch(r'@[a-zA-Z0-9_]{2,32}', username):
+                return self.send_json(400, {'ok': False, 'error': 'Введите прежний юзернейм'})
+            identity = hashlib.sha256((username.lower() if username else phone).encode('utf-8')).digest()
+            captcha_required = (
+                signup_captcha.limit('login-account-failed', identity, 4, 600, record=False)
+                or signup_captcha.limit('login-source-failed', source, 6, 600, record=False)
+            )
+            if captcha_required and not self.auth_captcha_ok(payload):
+                return self.send_json(403, {
+                    'ok': False, 'captcha_required': True, 'error': 'Введите новый код с картинки, чтобы продолжить вход.'
+                })
             pw = str(payload.get('password') or '')
             auth_res = db.authenticate_user(phone, pw, legacy_username=username)
             if not auth_res:
+                signup_captcha.limit('login-account-failed', identity, 4, 600)
+                signup_captcha.limit('login-source-failed', source, 6, 600)
                 hint = ('Проверьте юзернейм и пароль. Привязка доступна для старого аккаунта со свободным номером +7.'
                         if migrating else 'Неверный номер или пароль')
-                return self.send_json(401, {'ok': False, 'error': hint})
+                return self.send_json(401, {'ok': False, 'error': hint, 'captcha_required': bool(captcha_required)})
             user_obj, token = auth_res
+            signup_captcha.reset_limit('login-account-failed', identity)
             st = db.load_user_state(user_obj['id'], merge_defaults, DEFAULT_STATE)
             if st.get('user', {}).get('banned'):
                 db.delete_session(token)
@@ -2259,9 +2309,13 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 if not text:
                     text = 'Стикер' if sticker else ('GIF' if gif else ('Голосовое сообщение' if voice else ('Видеосообщение' if circle else 'Фото')))
                 shared = db.get_shared_chat(chat_id)
+                plain_text = text if not (img or sticker or gif or voice or circle) else ''
                 if shared and auth_user['id'] in shared.get('member_ids', []):
                     if state['user']['username'].lower() in [m.lower() for m in shared.get('muted', [])]:
                         return self.send_json(403, {'ok': False, 'error': 'Вы заглушены в этом чате'})
+                    wait = self.chat_send_wait(auth_user['id'], chat_id, plain_text)
+                    if wait:
+                        return self.retry_later(*wait)
                     msg = {
                         'id': 'm_' + uuid.uuid4().hex,
                         'from_user_id': auth_user['id'],
@@ -2294,6 +2348,9 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 for c in state['chats']:
                     members = [m.lower() for m in c.get('members', [])]
                     if c['id'] == chat_id and (not members or me.lower() in members or chat_id == 'general'):
+                        wait = self.chat_send_wait(auth_user['id'], chat_id, plain_text)
+                        if wait:
+                            return self.retry_later(*wait)
                         msg = {
                             'id': 'm_' + uuid.uuid4().hex,
                             'from': me,

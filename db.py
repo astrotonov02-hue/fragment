@@ -579,6 +579,15 @@ def get_session_user(token):
             return {'id': row[0], 'username': row[1], 'name': row[2]}
 
 
+def account_age_seconds(user_id):
+    age = ("EXTRACT(EPOCH FROM (LOCALTIMESTAMP - created_at))" if USE_PG
+           else "(unixepoch('now') - unixepoch(created_at))")
+    with DB_LOCK:
+        with _connect() as conn:
+            row = conn.execute(f'SELECT {age} FROM users WHERE id = ?', (user_id,)).fetchone()
+            return max(0, float(row[0])) if row and row[0] is not None else float('inf')
+
+
 def delete_session(token):
     if not token:
         return
