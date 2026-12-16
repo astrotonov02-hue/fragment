@@ -251,6 +251,7 @@
           <div class="ios-cell" id="row-username">
             <div class="ios-cell-lbl">Юзернейм</div>
             <div class="ios-cell-val" id="prof-username">@dj</div>
+            <div id="prof-nft-usernames" style="display:none;margin-top:4px;font-size:13px;line-height:1.45;color:var(--local-accent,#0a84ff);font-weight:500;"></div>
           </div>
           <div class="ios-cell" id="row-bio">
             <div class="ios-cell-lbl">О себе</div>
@@ -450,6 +451,17 @@
           document.getElementById('ios-hero-box').style.background = u.profile_bg;
         }
         document.getElementById('prof-username').textContent = u.username || '@dj';
+        var mainU = (u.username || '').toLowerCase();
+        var extraUnames = unames.filter(function (x) { return (x.name || '').toLowerCase() !== mainU; }).map(function (x) { return x.name; });
+        var nftUBox = document.getElementById('prof-nft-usernames');
+        if (nftUBox) {
+          if (extraUnames.length) {
+            nftUBox.style.display = 'block';
+            nftUBox.textContent = 'Также: ' + extraUnames.join(', ');
+          } else {
+            nftUBox.style.display = 'none';
+          }
+        }
         document.getElementById('prof-bio').textContent = u.bio || 'TON & Fragment Collector';
         document.getElementById('prof-wallet').textContent = u.wallet || '';
         document.getElementById('prof-ton').textContent = Number(u.ton_balance || 0).toLocaleString();
