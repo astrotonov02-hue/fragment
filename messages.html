@@ -1682,8 +1682,18 @@
         } catch (e) {}
       }
 
-      function poll() {
+      var pendingMsgs = {};
+      var pollInFlight = false;
+      var pollEpoch = 0;
+      try {
+        var _mc = JSON.parse(localStorage.getItem('tg_messenger_cache') || 'null');
+        if (_mc && _mc.ok && _mc.chats) { dataCache = _mc; setTimeout(function () { if (dataCache === _mc) render(); }, 0); }
+      } catch (e) {}
+      function poll(forcePoll) {
+        if (pollInFlight && !forcePoll) return;
+        pollInFlight = true;
         var user = myUser;
+        var myEpoch = pollEpoch;
         fetch('/api/messenger?me=' + encodeURIComponent(myUser))
           .then(async function (r) { return {status: r.status, data: await r.json()}; })
           .then(function (response) {
@@ -1728,11 +1738,20 @@
               }
             }
             if (activeChatId && unreadByChat[activeChatId]) unreadByChat[activeChatId] = 0;
+            if (myEpoch !== pollEpoch) return;
+            Object.keys(pendingMsgs).forEach(function (tid) {
+              var pm = pendingMsgs[tid];
+              var tc = (res.chats || []).find(function (c) { return c.id === pm.chatId; });
+              if (tc) { tc.messages = tc.messages || []; if (!tc.messages.some(function (m) { return m.id === tid; })) tc.messages.push(pm.msg); }
+            });
             if (JSON.stringify(res) === JSON.stringify(dataCache)) return;
             dataCache = res;
+            try { localStorage.setItem('tg_messenger_cache', JSON.stringify(res)); } catch (e) {}
             render();
           }).catch(function () {
             if (!dataCache) document.getElementById('chat-list').textContent = 'Не удалось загрузить чаты. Повторяем подключение…';
+          }).finally(function () {
+            pollInFlight = false;
           });
       }
 
@@ -1750,6 +1769,8 @@
         var msg = Object.assign({ id: tmpId, from: myUser, from_name: meName, text: '', time: hhmm }, extra || {});
         chat.messages = chat.messages || [];
         chat.messages.push(msg);
+        pendingMsgs[tmpId] = { chatId: activeChatId, msg: msg };
+        pollEpoch++;
         if (seenMsgIds) seenMsgIds[tmpId] = true;
         render();
         var feedEl = document.getElementById('tg-feed');
@@ -1757,6 +1778,8 @@
         return tmpId;
       }
       function reconcileOptimisticMsg(tmpId, serverMsg) {
+        if (tmpId) delete pendingMsgs[tmpId];
+        pollEpoch++;
         if (!dataCache || !serverMsg) return;
         if (seenMsgIds && serverMsg.id) seenMsgIds[serverMsg.id] = true;
         var chat = (dataCache.chats || []).find(function (c) { return c.id === activeChatId; });

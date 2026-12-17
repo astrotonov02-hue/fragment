@@ -1,6 +1,7 @@
 import copy
 import html
 import http.server
+import gzip
 import json
 import os
 import math
@@ -1488,8 +1489,14 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
 
     def send_json(self, code, obj, extra_headers=None):
         body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        use_gz = len(body) > 1024 and 'gzip' in (self.headers.get('Accept-Encoding') or '')
+        if use_gz:
+            body = gzip.compress(body, compresslevel=4)
         self.send_response(code)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
+        if use_gz:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         if extra_headers:
@@ -1513,8 +1520,14 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         if '<head>' in html_str and 'fragment_local_theme_vars' not in html_str:
             html_str = html_str.replace('<head>', '<head>' + preload, 1)
         body = html_str.encode('utf-8')
+        use_gz = len(body) > 1024 and 'gzip' in (self.headers.get('Accept-Encoding') or '')
+        if use_gz:
+            body = gzip.compress(body, compresslevel=4)
         self.send_response(code)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
+        if use_gz:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
