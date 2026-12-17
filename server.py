@@ -1961,12 +1961,6 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             if len(pw) < 4:
                 return self.send_json(400, {'ok': False, 'error': 'Пароль минимум 4 символа'})
             with STATE_LOCK:
-                retry = max(
-                    signup_captcha.limit('created-source', source, 3, 1800, record=False),
-                    signup_captcha.limit('created-browser', browser, 2, 1800, record=False),
-                )
-                if retry:
-                    return self.retry_later(retry, 'Достигнут лимит новых аккаунтов. Попробуйте позже.')
                 g_state = db.load_state(merge_defaults, DEFAULT_STATE)
                 if is_username_taken(g_state, uname, allow_owned=False):
                     return self.send_json(400, {'ok': False, 'error': f'Юзернейм {uname} уже занят'})
@@ -1981,8 +1975,6 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
                 account = db.create_user(uname, name, pw, init_st, phone)
                 if not account:
                     return self.send_json(409, {'ok': False, 'error': 'Этот номер уже привязан к аккаунту'})
-                signup_captcha.limit('created-source', source, 3, 1800)
-                signup_captcha.limit('created-browser', browser, 2, 1800)
                 user_obj, token = account
                 return self.send_json(200, {'ok': True, 'user': user_obj, 'state': state_response(init_st, user_obj)}, [
                     ('Set-Cookie', f'frag_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000')
