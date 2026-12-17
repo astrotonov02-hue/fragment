@@ -1719,9 +1719,6 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             })
 
         if path == '/api/auth/captcha':
-            retry = signup_captcha.limit('issue', self.signup_source(), 30, 60)
-            if retry:
-                return self.retry_later(retry, 'Слишком часто обновляете картинку. Подождите немного.')
             browser = self.signup_browser() or secrets.token_hex(16)
             challenge = signup_captcha.issue(browser)
             if challenge is None:
@@ -1965,10 +1962,6 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(400, {'ok': False, 'error': 'Invalid JSON'})
 
         if path == '/api/auth/register':
-            source = self.signup_source()
-            retry = signup_captcha.limit('attempt', source, 15, 300)
-            if retry:
-                return self.retry_later(retry, 'Слишком много попыток регистрации. Подождите несколько минут.')
             if not self.auth_captcha_ok(payload):
                 return self.send_json(400, {'ok': False, 'error': 'Код неверный или устарел. Введите новый код.'})
             browser = self.signup_browser()
