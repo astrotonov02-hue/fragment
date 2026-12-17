@@ -115,7 +115,7 @@
     '.local-toast-item { pointer-events: auto; background: rgba(26, 33, 42, 0.96); backdrop-filter: blur(12px); color: #fff; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 12px 16px; min-width: 240px; max-width: 360px; font-size: 13px; font-weight: 600; box-shadow: 0 14px 36px rgba(0,0,0,0.55); cursor: pointer; display: flex; align-items: center; gap: 10px; }',
     '.local-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--local-accent, #248bda); flex-shrink: 0; }',
     '.tm-header-actions:not(.tm-header-actions-thin) { display: flex !important; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }',
-    '.tm-header-actions-thin, .ton-auth-link { display: none !important; }',
+    '.tm-header-actions-thin, .ton-auth-link, .login-link { display: none !important; }',
     '@media (max-width: 720px) {',
     '  .tm-header { padding: 0 10px !important; gap: 6px; flex-wrap: wrap; height: auto !important; min-height: 54px; }',
     '  .tm-header-tabs-wrap { order: 3; width: 100%; overflow-x: auto; }',
@@ -224,6 +224,10 @@
   }
   try { var _vm = localStorage.getItem('frag_view_mode'); if (_vm) applyViewMode(_vm); } catch (e) {}
   window.LocalFragmentRefreshHeader = renderHeaderBar;
+  try {
+    var _hc = JSON.parse(localStorage.getItem('frag_profile_cache') || 'null');
+    if (_hc && _hc.user) renderHeaderBar(_hc);
+  } catch (e) {}
 
   if (location.pathname.indexOf('/messages') !== 0) {
     setInterval(function () {
@@ -376,6 +380,7 @@
       if (stateRequestRevision !== authRevision) return;
       currentState = s;
       applyTheme(s.settings);
+      try { if (s && s.authenticated && s.user) localStorage.setItem('frag_profile_cache', JSON.stringify(s)); } catch (e) {}
       renderHeaderBar(s);
       injectUserListings(s);
       applyCatalogFilters();

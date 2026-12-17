@@ -1498,6 +1498,16 @@ class FragmentHandler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def end_headers(self):
+        p = urllib.parse.urlparse(getattr(self, 'path', '') or '').path
+        if p.startswith('/api/'):
+            self.send_header('Cache-Control', 'no-store')
+        elif p.startswith(('/css/', '/img/', '/file/')):
+            self.send_header('Cache-Control', 'public, max-age=86400')
+        elif p.startswith('/js/'):
+            self.send_header('Cache-Control', 'public, max-age=300')
+        super().end_headers()
+
     def send_html(self, code, html_str):
         preload = '<script>(function(){try{var t=JSON.parse(localStorage.getItem("fragment_local_theme_vars")||"null");if(t){var r=document.documentElement.style;r.setProperty("--local-bg",t.bg);r.setProperty("--local-card",t.card);r.setProperty("--local-accent",t.accent);r.setProperty("--local-accent-ink",t.ink);r.setProperty("--local-theme-light",t.light);r.setProperty("--local-theme-glow",t.glow);r.setProperty("--local-theme-header",t.header);r.setProperty("--bg-color",t.bg);r.backgroundColor=t.bg;}if(localStorage.getItem("frag_view_mode")==="mobile")document.documentElement.classList.add("frag-force-mobile");}catch(e){}})();</script>'
         if '<head>' in html_str and 'fragment_local_theme_vars' not in html_str:
